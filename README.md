@@ -9,8 +9,14 @@ Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCo
 
 ## Setup
 
-1. Activate the plugin: `wp plugin activate neuralab-anchor-price`
-2. Set the store details in the theme's `functions.php` (see [Overriding](#overriding)):
+1. Clone the plugin into the site's plugins folder:
+   ```sh
+   cd wp-content/plugins
+   git clone git@github.com:neuralab/neuralab-anchor-price.git
+   ```
+   No `composer install` is needed to run it. If the site's own repository tracks plugins, remove the plugin's `.git` folder after cloning.
+2. Activate it in **Plugins → Installed Plugins → Neuralab Anchor Price → Activate**, or with `wp plugin activate neuralab-anchor-price`. WooCommerce must be active.
+3. Set the store details in the theme's `functions.php` (see [Overriding](#overriding)):
    ```php
    add_filter( 'neuralab_anchor_price_config', function ( $config ) {
    	$config['store_address'] = 'Ilica 150 Zagreb';
@@ -18,17 +24,19 @@ Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCo
    	return $config;
    } );
    ```
-3. Fill in anchor prices from current regular prices:
+4. Fill in anchor prices from current regular prices:
    ```sh
    wp neuralab-anchor-price seed-anchor-prices --dry-run
    wp neuralab-anchor-price seed-anchor-prices
    ```
-4. Generate the first price list and check `https://example.com/cjenik/`:
+5. Generate the first price list and check `https://example.com/cjenik/`:
    ```sh
    wp --url=https://example.com neuralab-anchor-price feed generate
    ```
-5. Add the crontab entry (see [Daily price list](#daily-price-list)).
-6. Link `/cjenik/` from the site (menu, footer or legal page).
+6. Add the crontab entry (see [Daily price list](#daily-price-list)).
+7. Link `/cjenik/` from the site (menu, footer or legal page).
+
+To update later, run `git pull` in the plugin folder. If you removed its `.git` folder, clone again and copy the files over; your settings live in the theme, so nothing in the plugin folder needs keeping.
 
 ## Anchor prices
 
