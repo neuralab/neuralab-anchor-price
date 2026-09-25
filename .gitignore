@@ -1,0 +1,7 @@
+/vendor/
+.DS_Store
+.playwright-mcp/
+wp-tests-config.php
+/.phpunit.result.cache
+/MVP-SPEC.md
+/SPEC.md

@@ -1,0 +1,93 @@
+<?php
+/**
+ * Per-deployment configuration.
+ *
+ * Every value a developer may need to change per client lives here. These
+ * become admin settings after the MVP. To keep plugin files untouched, the
+ * same keys can be overridden from a theme or mu-plugin:
+ *
+ *     add_filter( 'neuralab_anchor_price_config', function ( $config ) {
+ *         $config['store_address'] = 'Ilica 150 Zagreb';
+ *         return $config;
+ *     } );
+ *
+ * @package Neuralab_Anchor_Price
+ */
+
+declare( strict_types=1 );
+
+defined( 'ABSPATH' ) || exit;
+
+return array(
+
+	/*
+	 * Feed filename parts, per Odluka 2.4:
+	 * {store_type}_{store_address}_{store_code}_{sequence}_{d.m.Y}_{H-i}.xml
+	 * Sequence number is automatic. Diacritics are transliterated and spaces
+	 * become hyphens so the name is safe in URLs and on any filesystem.
+	 * An empty store_address falls back to the site domain.
+	 */
+	'store_type'          => 'webshop',
+	'store_address'       => '',
+	'store_code'          => 'WS-01',
+
+	// Anchor date used when a product has an anchor price but no date (Odluka 1.1).
+	'default_anchor_date' => '2026-09-10',
+
+	// Public URL path of the price list archive: https://example.com/{public_path}/.
+	'public_path'         => 'cjenik',
+
+	// Directory inside wp-content/uploads where feed files are written.
+	'storage_dir'         => 'neuralab-anchor-price',
+
+	// Feed files older than this many days are deleted after each run (law requires 30+).
+	'retention_days'      => 35,
+
+	// Products loaded per query during feed generation and seeding.
+	'batch_size'          => 100,
+
+	/*
+	 * Front-end anchor price wording. Placeholders: {date}, {price}.
+	 * Default follows the Ministry of Economy clarification (2026-09-18):
+	 * "uz dodatnu cijenu dovoljno je navesti odgovarajući datum, primjerice
+	 * „Cijena na 10. 9. 2026."".
+	 * Markup lives in templates/anchor-price.php; a theme can override it at
+	 * yourtheme/neuralab-anchor-price/anchor-price.php.
+	 */
+	'display_label'       => 'Cijena na {date}: {price}',
+
+	// PHP date format for {date}. 'j. n. Y.' → 10. 9. 2026. (Ministry's example format).
+	'display_date_format' => 'j. n. Y.',
+
+	// Inline CSS printed on the front end. Set to '' to style it in the theme instead.
+	'display_css'         => '.nap-anchor-price{display:block;font-size:.875em}',
+
+	/*
+	 * Feed columns, in output order: XML element => source.
+	 *
+	 * Built-in sources: id, sku, gtin, name, url, price, regular_price,
+	 * on_sale, anchor_price, anchor_date, currency, stock_status.
+	 * Prefixed sources: meta:{key}, attribute:{name}, taxonomy:{taxonomy}.
+	 * A closure receives the WC_Product and returns a string.
+	 * An empty string always outputs an empty element.
+	 *
+	 * Columns with no native WooCommerce source are empty by default.
+	 */
+	'feed_fields'         => array(
+		'id'                    => 'id',
+		'sifra'                 => 'sku',
+		'barkod'                => 'gtin',
+		'naziv'                 => 'name',
+		'marka'                 => 'taxonomy:product_brand',
+		'url'                   => 'url',
+		'jedinica_mjere'        => '',
+		'jedinicna_cijena'      => '',
+		'aktualna_cijena'       => 'price',
+		'posebni_oblik_prodaje' => 'on_sale',
+		'naziv_posebnog_oblika' => '',
+		'sidrena_cijena'        => 'anchor_price',
+		'datum_sidrene_cijene'  => 'anchor_date',
+		'valuta'                => 'currency',
+		'dostupnost'            => 'stock_status',
+	),
+);

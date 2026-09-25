@@ -1,0 +1,147 @@
+# Neuralab Anchor Price
+
+WooCommerce plugin for the Croatian anchor price rules (NN 101/26, from 2026-10-01):
+
+- shows the anchor price next to the product price: `Cijena na 10. 9. 2026.: 15,00 €`,
+- publishes a daily XML price list with a 30-day public archive at `/cjenik/`.
+
+Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCommerce blocks are not supported yet: use the classic `[woocommerce_cart]` and `[woocommerce_checkout]` shortcodes on the Cart and Checkout pages.
+
+## Setup
+
+1. Activate the plugin: `wp plugin activate neuralab-anchor-price`
+2. Set the store details in the theme's `functions.php` (see [Overriding](#overriding)):
+   ```php
+   add_filter( 'neuralab_anchor_price_config', function ( $config ) {
+   	$config['store_address'] = 'Ilica 150 Zagreb';
+   	$config['store_code']    = 'P-01';
+   	return $config;
+   } );
+   ```
+3. Fill in anchor prices from current regular prices:
+   ```sh
+   wp neuralab-anchor-price seed-anchor-prices --dry-run
+   wp neuralab-anchor-price seed-anchor-prices
+   ```
+4. Generate the first price list and check `https://example.com/cjenik/`:
+   ```sh
+   wp --url=https://example.com neuralab-anchor-price feed generate
+   ```
+5. Add the crontab entry (see [Daily price list](#daily-price-list)).
+6. Link `/cjenik/` from the site (menu, footer or legal page).
+
+## Anchor prices
+
+Each simple product and each variation has two fields under the price in the product editor: **Anchor price** and **Anchor date**. An empty date means 10. 9. 2026. Products without an anchor price show nothing extra.
+
+`seed-anchor-prices` copies the current **regular** price (never the sale price) and the default date into products that have no anchor price yet. It skips products that already have one; `--force` overwrites them, `--dry-run` only counts. Products repriced since 10. 9. 2026 need correcting by hand.
+
+## Daily price list
+
+```sh
+wp --url=https://example.com neuralab-anchor-price feed generate
+```
+
+Always pass `--url`, otherwise product links in the XML can come out as `http://localhost/…`.
+
+Run it daily from the web server user's crontab (not root's), before 08:00:
+
+```cron
+CRON_TZ=Europe/Zagreb
+30 7 * * * cd /var/www/example.com && /usr/local/bin/wp --url=https://example.com neuralab-anchor-price feed generate >> /var/log/cjenik.log 2>&1
+```
+
+- Files are named per the regulation, e.g. `webshop_Ilica-150-Zagreb_P-01_104_01.10.2026_07-45.xml`, and stored in `wp-content/uploads/neuralab-anchor-price/`.
+- `/cjenik/` lists the archive; each file is at `/cjenik/{file}.xml`.
+- If a run reports "already being generated" and nothing is running, clear the lock with `wp option delete nap_feed_lock`.
+
+## Overriding
+
+Don't edit the plugin files. Override settings in the theme's `functions.php` with the `neuralab_anchor_price_config` filter; overrides apply on the site and in WP-CLI runs.
+
+### Settings
+
+| Key | Default | |
+|---|---|---|
+| `store_type` | `webshop` | File name part 1 |
+| `store_address` | site domain | File name part 2 |
+| `store_code` | `WS-01` | File name part 3 |
+| `default_anchor_date` | `2026-09-10` | Used when a product has no anchor date |
+| `public_path` | `cjenik` | Archive URL path |
+| `retention_days` | `35` | Days a file stays in the archive (minimum 30) |
+| `display_label` | `Cijena na {date}: {price}` | Front-end wording |
+| `display_date_format` | `j. n. Y.` | Date format for `{date}` |
+| `display_css` | `.nap-anchor-price{display:block;font-size:.875em}` | `''` to style it in the theme |
+| `feed_fields` | see `config.php` | XML columns and their sources |
+
+### Feed fields
+
+`feed_fields` maps each XML element to a source, in output order:
+
+- built-in: `id`, `sku`, `gtin`, `name`, `url`, `price`, `regular_price`, `on_sale`, `anchor_price`, `anchor_date`, `currency`, `stock_status`
+- `meta:{key}`, `attribute:{name}`, `taxonomy:{taxonomy}` (variations read from the parent when empty)
+- a function that receives the product
+- `''` for an empty column
+
+Brand comes from WooCommerce's built-in Brands; unit of measure, unit price and promotion name are empty until mapped.
+
+```php
+add_filter( 'neuralab_anchor_price_config', function ( $config ) {
+	$config['feed_fields']['marka']            = 'taxonomy:pwb-brand';
+	$config['feed_fields']['jedinica_mjere']   = 'attribute:pa_jedinica-mjere';
+	$config['feed_fields']['jedinicna_cijena'] = function ( $product ) {
+		return (string) $product->get_meta( '_unit_price', true );
+	};
+	$config['feed_fields']['redovna_cijena']   = 'regular_price'; // add a column
+	unset( $config['feed_fields']['url'] );                          // remove a column
+	return $config;
+} );
+```
+
+For per-product logic, change the finished row:
+
+```php
+add_filter( 'neuralab_anchor_price_feed_fields', function ( $fields, $product ) {
+	if ( 'da' === $fields['posebni_oblik_prodaje'] ) {
+		$fields['naziv_posebnog_oblika'] = 'Jesenska akcija';
+	}
+	return $fields;
+}, 10, 2 );
+```
+
+### Display
+
+- **Wording and date:** `display_label` and `display_date_format` settings. The default follows the Ministry of Economy's example, „Cijena na 10. 9. 2026.".
+- **Markup:** copy `templates/anchor-price.php` to `yourtheme/neuralab-anchor-price/anchor-price.php`. It receives `$product`, `$anchor` (raw `price` and `date`), `$context` (`product`, `cart`, `checkout`, `shortcode`), `$label`, `$date` and `$price`.
+- **Final HTML:** the `neuralab_anchor_price_html` filter (`$html, $product, $anchor, $context`).
+
+The anchor line is always added after the existing price output (priority 999), so other plugins' price output, such as the 30-day lowest price, stays as is.
+
+### Shortcode
+
+For prices in banners or pages that don't go through WooCommerce:
+
+```
+[neuralab_anchor_price id="123"]
+[neuralab_anchor_price sku="woo-beanie"]
+[neuralab_anchor_price id="123" show_price="yes"]
+```
+
+`show_price="yes"` prints the full price with the anchor line. For variable products use a variation ID or SKU. Without `id` or `sku` it uses the current product.
+
+## Development
+
+```sh
+composer install
+composer lint   # WordPress Coding Standards
+composer fix
+```
+
+Tests need a local WordPress with WooCommerce and MySQL. Run from the plugin directory:
+
+```sh
+MYSQL_SUPER_USER=root MYSQL_SUPER_PASS=secret bash bin/setup-tests.sh   # once: creates the test database
+composer test
+```
+
+If the credentials in the generated `wp-tests-config.php` are wrong (for example when `DB_*` isn't defined directly in `wp-config.php`), edit that file by hand.

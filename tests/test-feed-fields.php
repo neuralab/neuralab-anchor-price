@@ -1,0 +1,152 @@
+<?php
+/**
+ * Tests for FeedFields — per-row values and the remapping mechanisms.
+ *
+ * @package Neuralab_Anchor_Price
+ */
+
+namespace NeuralabAnchorPrice\Tests;
+
+use NeuralabAnchorPrice\Config;
+use NeuralabAnchorPrice\FeedFields;
+use WC_Product_Attribute;
+
+class Test_FeedFields extends TestCase {
+
+	/**
+	 * Build a row.
+	 *
+	 * @param \WC_Product $product Product.
+	 */
+	private function row( $product ): array {
+		return ( new FeedFields() )->build( $product );
+	}
+
+	/**
+	 * Columns follow the config order; the default map is the clause 2.5 field set.
+	 */
+	public function test_default_columns_in_config_order(): void {
+		$row = $this->row( $this->create_simple() );
+
+		$this->assertSame( array_keys( Config::get( 'feed_fields' ) ), array_keys( $row ) );
+
+		foreach ( array( 'naziv', 'sifra', 'marka', 'jedinica_mjere', 'jedinicna_cijena', 'aktualna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika', 'sidrena_cijena', 'datum_sidrene_cijene', 'barkod', 'dostupnost' ) as $required ) {
+			$this->assertArrayHasKey( $required, $row, "Clause 2.5 column $required" );
+		}
+	}
+
+	/**
+	 * Prices are plain dot decimals, even though the store displays "1.234,50".
+	 */
+	public function test_prices_use_dot_decimals(): void {
+		$row = $this->row( $this->create_simple( '1234.5', '', '1100' ) );
+
+		$this->assertSame( '1234.50', $row['aktualna_cijena'] );
+		$this->assertSame( '1100.00', $row['sidrena_cijena'] );
+	}
+
+	/**
+	 * Only "instock" is available; out of stock and backorder are not.
+	 */
+	public function test_stock_status_mapping(): void {
+		$product = $this->create_simple();
+
+		foreach ( array( 'instock' => 'dostupno', 'outofstock' => 'nedostupno', 'onbackorder' => 'nedostupno' ) as $status => $expected ) {
+			$product->set_stock_status( $status );
+			$product->save();
+
+			$this->assertSame( $expected, $this->row( wc_get_product( $product->get_id() ) )['dostupnost'], $status );
+		}
+	}
+
+	/**
+	 * Variation names include their attributes so rows are distinguishable.
+	 */
+	public function test_variation_name_includes_attributes(): void {
+		list( , $variations ) = $this->create_variable( array( 'blue' => array() ) );
+
+		$this->assertSame( 'Hoodie - blue', $this->row( $variations['blue'] )['naziv'] );
+	}
+
+	/**
+	 * Remapping via config: taxonomy (parent for variations, HTML entities decoded),
+	 * meta (parent fallback), attribute, closure and empty sources.
+	 */
+	public function test_config_remapping_sources(): void {
+		register_taxonomy( 'nap_test_brand', 'product' );
+
+		list( $parent, $variations ) = $this->create_variable( array( 'blue' => array() ) );
+		wp_set_object_terms( $parent->get_id(), array( 'Kožna galanterija & Co', 'Woo Apparel' ), 'nap_test_brand' );
+		$parent->update_meta_data( '_unit', 'kom' );
+		$parent->save();
+
+		$this->set_config(
+			array(
+				'feed_fields' => array(
+					'marka'          => 'taxonomy:nap_test_brand',
+					'jedinica_mjere' => 'meta:_unit',
+					'boja'           => 'attribute:color',
+					'izracun'        => function ( $product ) {
+						return 'id-' . $product->get_id();
+					},
+					'prazno'         => '',
+					'nepoznato'      => 'no_such_source',
+				),
+			)
+		);
+
+		$variation = $variations['blue'];
+
+		$this->assertSame(
+			array(
+				'marka'          => 'Kožna galanterija & Co, Woo Apparel',
+				'jedinica_mjere' => 'kom',
+				'boja'           => 'blue',
+				'izracun'        => 'id-' . $variation->get_id(),
+				'prazno'         => '',
+				'nepoznato'      => '',
+			),
+			$this->row( $variation )
+		);
+	}
+
+	/**
+	 * A local product attribute works as a source on simple products.
+	 */
+	public function test_attribute_source_on_simple_product(): void {
+		$attribute = new WC_Product_Attribute();
+		$attribute->set_name( 'Jedinica mjere' );
+		$attribute->set_options( array( 'kg' ) );
+
+		$product = $this->create_simple();
+		$product->set_attributes( array( $attribute ) );
+		$product->save();
+
+		$this->set_config( array( 'feed_fields' => array( 'jedinica_mjere' => 'attribute:Jedinica mjere' ) ) );
+
+		$this->assertSame( 'kg', $this->row( wc_get_product( $product->get_id() ) )['jedinica_mjere'] );
+	}
+
+	/**
+	 * The row filter runs after the config mapping and can change any field.
+	 */
+	public function test_row_filter_overrides_fields(): void {
+		add_filter(
+			'neuralab_anchor_price_feed_fields',
+			function ( $fields, $product, $context ) {
+				$this->assertSame( 'webshop', $context );
+
+				if ( 'da' === $fields['posebni_oblik_prodaje'] ) {
+					$fields['naziv_posebnog_oblika'] = 'Jesenska akcija';
+				}
+
+				return $fields;
+			},
+			10,
+			3
+		);
+
+		$this->assertSame( 'Jesenska akcija', $this->row( $this->create_simple( '20', '18' ) )['naziv_posebnog_oblika'] );
+		$this->assertSame( '', $this->row( $this->create_simple( '20' ) )['naziv_posebnog_oblika'] );
+	}
+}
