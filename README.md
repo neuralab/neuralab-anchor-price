@@ -80,18 +80,19 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 | `display_label` | `Cijena na {date}: {price}` | Front-end wording |
 | `display_date_format` | `j. n. Y.` | Date format for `{date}` |
 | `display_css` | `.nap-anchor-price{display:block;font-size:.875em}` | `''` to style it in the theme |
+| `sale_name` | `Akcijska prodaja` | `naziv_posebnog_oblika` for products on sale |
 | `feed_fields` | see `config.php` | XML columns and their sources |
 
 ### Feed fields
 
 `feed_fields` maps each XML element to a source, in output order:
 
-- built-in: `id`, `sku`, `gtin`, `name`, `url`, `price`, `regular_price`, `on_sale`, `anchor_price`, `anchor_date`, `currency`, `stock_status`
+- built-in: `id`, `sku`, `gtin`, `name`, `url`, `price`, `regular_price`, `on_sale`, `sale_name`, `anchor_price`, `anchor_date`, `currency`, `stock_status`
 - `meta:{key}`, `attribute:{name}`, `taxonomy:{taxonomy}` (variations read from the parent when empty)
 - a function that receives the product
 - `''` for an empty column
 
-Brand comes from WooCommerce's built-in Brands; unit of measure, unit price and promotion name are empty until mapped.
+Brand comes from WooCommerce's built-in Brands. Products with a sale price get `posebni_oblik_prodaje` = `da` and `naziv_posebnog_oblika` = `Akcijska prodaja` (the `sale_name` setting); others get `ne` and an empty name. Unit of measure and unit price are empty until mapped.
 
 ```php
 add_filter( 'neuralab_anchor_price_config', function ( $config ) {

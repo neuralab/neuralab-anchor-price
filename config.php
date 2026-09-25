@@ -63,10 +63,18 @@ return array(
 	'display_css'         => '.nap-anchor-price{display:block;font-size:.875em}',
 
 	/*
+	 * Name of the special form of sale for products on sale (source `sale_name`).
+	 * posebni_oblik_prodaje is "da" whenever WooCommerce has a sale price, so
+	 * naziv_posebnog_oblika must name it. Named promotions can override it per
+	 * row with the neuralab_anchor_price_feed_fields filter.
+	 */
+	'sale_name'           => 'Akcijska prodaja',
+
+	/*
 	 * Feed columns, in output order: XML element => source.
 	 *
 	 * Built-in sources: id, sku, gtin, name, url, price, regular_price,
-	 * on_sale, anchor_price, anchor_date, currency, stock_status.
+	 * on_sale, sale_name, anchor_price, anchor_date, currency, stock_status.
 	 * Prefixed sources: meta:{key}, attribute:{name}, taxonomy:{taxonomy}.
 	 * A closure receives the WC_Product and returns a string.
 	 * An empty string always outputs an empty element.
@@ -84,7 +92,7 @@ return array(
 		'jedinicna_cijena'      => '',
 		'aktualna_cijena'       => 'price',
 		'posebni_oblik_prodaje' => 'on_sale',
-		'naziv_posebnog_oblika' => '',
+		'naziv_posebnog_oblika' => 'sale_name',
 		'sidrena_cijena'        => 'anchor_price',
 		'datum_sidrene_cijene'  => 'anchor_date',
 		'valuta'                => 'currency',

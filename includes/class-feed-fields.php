@@ -100,6 +100,9 @@ final class FeedFields {
 				return $this->decimal( $product, (string) $product->get_regular_price() );
 			case 'on_sale':
 				return $product->is_on_sale() ? 'da' : 'ne';
+			case 'sale_name':
+				// Paired with on_sale: when that says "da", the form of sale must be named.
+				return $product->is_on_sale() ? (string) Config::get( 'sale_name' ) : '';
 			case 'anchor_price':
 				return is_null( $anchor ) ? '' : $this->decimal( $product, $anchor['price'] );
 			case 'anchor_date':

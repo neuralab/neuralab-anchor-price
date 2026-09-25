@@ -46,6 +46,30 @@ class Test_FeedFields extends TestCase {
 	}
 
 	/**
+	 * When posebni_oblik_prodaje is "da", naziv_posebnog_oblika must name it;
+	 * otherwise both say there is no special form of sale.
+	 */
+	public function test_sale_name_follows_on_sale(): void {
+		$on_sale = $this->row( $this->create_simple( '20', '18' ) );
+		$regular = $this->row( $this->create_simple( '20' ) );
+
+		$this->assertSame( 'da', $on_sale['posebni_oblik_prodaje'] );
+		$this->assertSame( 'Akcijska prodaja', $on_sale['naziv_posebnog_oblika'] );
+
+		$this->assertSame( 'ne', $regular['posebni_oblik_prodaje'] );
+		$this->assertSame( '', $regular['naziv_posebnog_oblika'] );
+	}
+
+	/**
+	 * The default name is configurable.
+	 */
+	public function test_sale_name_is_configurable(): void {
+		$this->set_config( array( 'sale_name' => 'Sniženje' ) );
+
+		$this->assertSame( 'Sniženje', $this->row( $this->create_simple( '20', '18' ) )['naziv_posebnog_oblika'] );
+	}
+
+	/**
 	 * Only "instock" is available; out of stock and backorder are not.
 	 */
 	public function test_stock_status_mapping(): void {
