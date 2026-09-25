@@ -37,6 +37,12 @@ return array(
 	// Public URL path of the price list archive: https://example.com/{public_path}/.
 	'public_path'         => 'cjenik',
 
+	// Heading of the archive page, shown as "{archive_title} - {site name}".
+	'archive_title'       => 'Cjenik',
+
+	// Line under the archive page heading. Set to '' to hide it.
+	'archive_subtitle'    => 'Arhiva objavljenih cjenika (NN 101/26).',
+
 	// Directory inside wp-content/uploads where feed files are written.
 	'storage_dir'         => 'neuralab-anchor-price',
 

@@ -7,7 +7,7 @@
 				<meta charset="UTF-8"/>
 				<meta name="viewport" content="width=device-width, initial-scale=1"/>
 				<meta name="robots" content="noindex"/>
-				<title>Cjenik - <xsl:value-of select="@trgovac"/></title>
+				<title><xsl:value-of select="@naslov"/> - <xsl:value-of select="@trgovac"/></title>
 				<style>
 					body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: #1d2327; }
 					table { border-collapse: collapse; width: 100%; }
@@ -16,8 +16,10 @@
 				</style>
 			</head>
 			<body>
-				<h1>Cjenik - <xsl:value-of select="@trgovac"/></h1>
-				<p>Arhiva objavljenih cjenika (NN 101/26).</p>
+				<h1><xsl:value-of select="@naslov"/> - <xsl:value-of select="@trgovac"/></h1>
+				<xsl:if test="string(@podnaslov)">
+					<p><xsl:value-of select="@podnaslov"/></p>
+				</xsl:if>
 				<table>
 					<thead>
 						<tr><th>Datoteka</th><th>Objavljeno</th></tr>

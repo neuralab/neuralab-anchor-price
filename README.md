@@ -76,6 +76,8 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 | `store_code` | `WS-01` | File name part 3 |
 | `default_anchor_date` | `2026-09-10` | Used when a product has no anchor date |
 | `public_path` | `cjenik` | Archive URL path |
+| `archive_title` | `Cjenik` | Archive page heading, shown as "{title} - {site name}" |
+| `archive_subtitle` | `Arhiva objavljenih cjenika (NN 101/26).` | Line under the heading; `''` hides it |
 | `retention_days` | `35` | Days a file stays in the archive (minimum 30) |
 | `display_label` | `Cijena na {date}: {price}` | Front-end wording |
 | `display_date_format` | `j. n. Y.` | Date format for `{date}` |

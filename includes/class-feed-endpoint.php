@@ -151,6 +151,8 @@ final class FeedEndpoint {
 		$xml->startDocument( '1.0', 'UTF-8' );
 		$xml->writePi( 'xml-stylesheet', 'type="text/xsl" href="' . esc_url( self::get_base_url() . 'index.xsl' ) . '"' );
 		$xml->startElement( 'cjenici' );
+		$xml->writeAttribute( 'naslov', (string) Config::get( 'archive_title' ) );
+		$xml->writeAttribute( 'podnaslov', (string) Config::get( 'archive_subtitle' ) );
 		$xml->writeAttribute( 'trgovac', wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) );
 
 		foreach ( FeedStorage::list_files() as $file ) {
