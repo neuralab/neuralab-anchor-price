@@ -70,6 +70,51 @@ final class Anchor {
 	}
 
 	/**
+	 * Anchor date for a product that has none yet (clause 1.3).
+	 *
+	 * Products first listed on or before the default date anchor at the
+	 * default date; products listed later anchor at their own listing date.
+	 * A variation counts as listed when both it and its parent exist, so the
+	 * later of the two creation dates is used.
+	 *
+	 * @param WC_Product $product Simple product or variation.
+	 *
+	 * @return string Date in Y-m-d, site timezone.
+	 */
+	public static function listing_date( WC_Product $product ): string {
+		$dates   = array();
+		$created = $product->get_date_created();
+
+		if ( $created ) {
+			$dates[] = $created->date( 'Y-m-d' );
+		}
+
+		if ( $product->get_parent_id() ) {
+			$parent = wc_get_product( $product->get_parent_id() );
+
+			if ( $parent && $parent->get_date_created() ) {
+				$dates[] = $parent->get_date_created()->date( 'Y-m-d' );
+			}
+		}
+
+		$listed  = empty( $dates ) ? wp_date( 'Y-m-d' ) : max( $dates );
+		$default = self::default_date();
+
+		return $listed > $default ? $listed : $default;
+	}
+
+	/**
+	 * Whether a product counts as a new listing: first listed after the default date.
+	 *
+	 * @param WC_Product $product Simple product or variation.
+	 *
+	 * @return bool
+	 */
+	public static function is_new_listing( WC_Product $product ): bool {
+		return self::listing_date( $product ) > self::default_date();
+	}
+
+	/**
 	 * Return the date if it is a valid Y-m-d date, otherwise an empty string.
 	 *
 	 * @param string $date Date string.

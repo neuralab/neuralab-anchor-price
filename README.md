@@ -42,7 +42,9 @@ To update later, run `git pull` in the plugin folder. If you removed its `.git` 
 
 Each simple product and each variation has two fields under the price in the product editor: **Anchor price** and **Anchor date**. An empty date means 10. 9. 2026. Products without an anchor price show nothing extra.
 
-`seed-anchor-prices` copies the current **regular** price (never the sale price) and the default date into products that have no anchor price yet. It skips products that already have one; `--force` overwrites them, `--dry-run` only counts. Products repriced since 10. 9. 2026 need correcting by hand.
+**New products** (first published after 10. 9. 2026) get their anchor automatically when first published with a price: the current regular price (never the sale price) and the listing date. For variations, that happens when both the variation and its parent are published. Products that already have an anchor price are never changed.
+
+**Existing products:** `seed-anchor-prices` copies the current regular price into products that have no anchor price yet. The date is 10. 9. 2026 for products first published up to that day, and the publish date for products published later. It skips products that already have an anchor price; `--force` overwrites them, `--dry-run` only counts. Products repriced since their anchor date need correcting by hand.
 
 ## Daily price list
 

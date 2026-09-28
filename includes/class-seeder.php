@@ -13,8 +13,10 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Copies the current regular price (never the sale price, per clause 1.3)
- * into the anchor price and sets the default anchor date, for every listed
- * simple product and variation. Used by `wp neuralab-anchor-price seed-anchor-prices`.
+ * into the anchor price for every listed simple product and variation. The
+ * date is the default anchor date, or the product's own listing date if it
+ * was first listed later (see Anchor::listing_date()). Used by
+ * `wp neuralab-anchor-price seed-anchor-prices`.
  */
 final class Seeder {
 	/**
@@ -23,18 +25,18 @@ final class Seeder {
 	 * @param bool $dry_run Count only, write nothing.
 	 * @param bool $force   Also overwrite anchor prices that are already set.
 	 *
-	 * @return array{seeded: int, overwritten: int, skipped_has_set: int, skipped_no_price: int}
+	 * @return array{seeded: int, overwritten: int, skipped_has_set: int, skipped_no_price: int, new_listings: int}
 	 */
 	public function run( bool $dry_run = false, bool $force = false ): array {
 		$provider = new ProductDataProvider();
 		$limit    = max( 1, (int) Config::get( 'batch_size' ) );
-		$date     = Anchor::default_date();
 		$page     = 1;
 		$counts   = array(
 			'seeded'           => 0,
 			'overwritten'      => 0,
 			'skipped_has_set'  => 0,
 			'skipped_no_price' => 0,
+			'new_listings'     => 0,
 		);
 
 		do {
@@ -60,6 +62,12 @@ final class Seeder {
 				}
 
 				++$counts[ $has_set ? 'overwritten' : 'seeded' ];
+
+				$date = Anchor::listing_date( $product );
+
+				if ( $date > Anchor::default_date() ) {
+					++$counts['new_listings'];
+				}
 
 				if ( $dry_run ) {
 					continue;

@@ -79,19 +79,31 @@ abstract class TestCase extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Creation date for test products: before the default anchor date, so they
+	 * are not new listings and get no automatic anchor price.
+	 */
+	const OLD_LISTING = '2026-09-01 10:00:00';
+
+	/**
 	 * Create a published simple product.
 	 *
 	 * @param string      $regular Regular price.
 	 * @param string      $sale    Sale price, '' for none.
 	 * @param string|null $anchor  Anchor price, null for none.
 	 * @param string|null $date    Anchor date (Y-m-d), null for none.
+	 * @param string|null $created Creation date; null for now (a new listing).
 	 */
-	protected function create_simple( string $regular = '20', string $sale = '', ?string $anchor = null, ?string $date = null ): WC_Product_Simple {
+	protected function create_simple( string $regular = '20', string $sale = '', ?string $anchor = null, ?string $date = null, ?string $created = self::OLD_LISTING ): WC_Product_Simple {
 		$product = new WC_Product_Simple();
 		$product->set_name( 'Test product' );
 		$product->set_status( 'publish' );
 		$product->set_regular_price( $regular );
 		$product->set_sale_price( $sale );
+
+		if ( null !== $created ) {
+			$product->set_date_created( $created );
+		}
+
 		$this->set_anchor_meta( $product, $anchor, $date );
 		$product->save();
 
@@ -101,12 +113,13 @@ abstract class TestCase extends WP_UnitTestCase {
 	/**
 	 * Create a published variable product with one variation per color.
 	 *
-	 * @param array  $variations Color => array( 'regular' => '', 'sale' => '', 'anchor' => '', 'date' => '' ).
-	 * @param string $status     Parent status.
+	 * @param array       $variations Color => array( 'regular' => '', 'sale' => '', 'anchor' => '', 'date' => '' ).
+	 * @param string      $status     Parent status.
+	 * @param string|null $created    Creation date of parent and variations; null for now (a new listing).
 	 *
 	 * @return array{0: WC_Product_Variable, 1: array<string, WC_Product_Variation>}
 	 */
-	protected function create_variable( array $variations, string $status = 'publish' ): array {
+	protected function create_variable( array $variations, string $status = 'publish', ?string $created = self::OLD_LISTING ): array {
 		$attribute = new WC_Product_Attribute();
 		$attribute->set_name( 'Color' );
 		$attribute->set_options( array_keys( $variations ) );
@@ -117,6 +130,11 @@ abstract class TestCase extends WP_UnitTestCase {
 		$parent->set_name( 'Hoodie' );
 		$parent->set_status( $status );
 		$parent->set_attributes( array( $attribute ) );
+
+		if ( null !== $created ) {
+			$parent->set_date_created( $created );
+		}
+
 		$parent->save();
 
 		$children = array();
@@ -128,6 +146,11 @@ abstract class TestCase extends WP_UnitTestCase {
 			$variation->set_attributes( array( 'color' => $color ) );
 			$variation->set_regular_price( $data['regular'] ?? '45' );
 			$variation->set_sale_price( $data['sale'] ?? '' );
+
+			if ( null !== $created ) {
+				$variation->set_date_created( $created );
+			}
+
 			$this->set_anchor_meta( $variation, $data['anchor'] ?? null, $data['date'] ?? null );
 			$variation->save();
 

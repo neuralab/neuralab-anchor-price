@@ -20,6 +20,7 @@ declare( strict_types=1 );
 
 use NeuralabAnchorPrice\Cli;
 use NeuralabAnchorPrice\FeedEndpoint;
+use NeuralabAnchorPrice\NewListingAnchor;
 use NeuralabAnchorPrice\PriceDisplay;
 use NeuralabAnchorPrice\ProductFields;
 use NeuralabAnchorPrice\Shortcode;
@@ -44,6 +45,7 @@ require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-xml-file-writer.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-feed-generator.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-feed-endpoint.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-seeder.php';
+require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-new-listing-anchor.php';
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-cli.php';
@@ -82,6 +84,7 @@ function neuralab_anchor_price_init(): void {
 	( new PriceDisplay() )->register();
 	( new Shortcode() )->register();
 	( new FeedEndpoint() )->register();
+	( new NewListingAnchor() )->register();
 
 	if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		Cli::register();

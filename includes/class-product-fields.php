@@ -195,7 +195,7 @@ final class ProductFields {
 	 * @return string
 	 */
 	private function price_help(): string {
-		return __( 'Regular price on the anchor date, not a sale price. Loyalty or cash discounts do not count. If the product was out of stock that day, use the price recorded in the system. Products first listed after the default anchor date use their first listing price and set the anchor date to that day. Leave empty to show no anchor price.', 'neuralab-anchor-price' );
+		return __( 'Regular price on the anchor date, not a sale price. Loyalty or cash discounts do not count. If the product was out of stock that day, use the price recorded in the system. New products (first listed after the default anchor date) get their regular price and listing date filled in automatically when first published with a price.', 'neuralab-anchor-price' );
 	}
 
 	/**

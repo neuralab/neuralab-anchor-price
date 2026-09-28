@@ -89,13 +89,14 @@ final class Cli {
 	 * Copy current regular prices into empty anchor prices.
 	 *
 	 * Seeds `_nap_anchor_price` from the regular price (never the sale price)
-	 * and `_nap_anchor_date` with the default anchor date for every published
-	 * simple product and variation. Products that already have an anchor price
-	 * are skipped unless --force is passed.
+	 * for every published simple product and variation. `_nap_anchor_date` is
+	 * the default anchor date, or the product's own listing date if it was
+	 * first listed later. Products that already have an anchor price are
+	 * skipped unless --force is passed.
 	 *
 	 * The seeded value is only correct for products whose regular price has
-	 * not changed since the anchor date. Repriced products must be corrected
-	 * by hand.
+	 * not changed since the anchor date (or listing date). Repriced products
+	 * must be corrected by hand.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -121,12 +122,13 @@ final class Cli {
 		}
 
 		WP_CLI::log( sprintf( 'Skipped, no regular price: %d', $counts['skipped_no_price'] ) );
+		WP_CLI::log( sprintf( 'Listed after %s, dated at their listing date: %d', $date, $counts['new_listings'] ) );
 
 		if ( $dry_run ) {
 			WP_CLI::success( 'Dry run, nothing written.' );
 			return;
 		}
 
-		WP_CLI::success( sprintf( 'Anchor date set to %s. Correct any product repriced since then by hand.', $date ) );
+		WP_CLI::success( 'Anchor prices set from current regular prices. Correct any product repriced since its anchor date by hand.' );
 	}
 }
