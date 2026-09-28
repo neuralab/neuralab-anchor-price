@@ -63,6 +63,18 @@ CRON_TZ=Europe/Zagreb
 - `/cjenik/` lists the archive; each file is at `/cjenik/{file}.xml`.
 - If a run reports "already being generated" and nothing is running, clear the lock with `wp option delete nap_feed_lock`.
 
+### Sequence number
+
+The sequence number (`104` above) is stored in the `nap_feed_sequence` option: the number of the last published file. Each run uses the next number and saves it only once the file is published, so failed runs leave no gaps. It never resets, and deleted or pruned files don't free their numbers.
+
+```sh
+wp option get nap_feed_sequence          # last published number
+wp option update nap_feed_sequence 57    # continue from 57; the next file gets 058
+```
+
+- **Copying a database onto production** (e.g. staging → production) brings the other environment's counter with it and can repeat numbers already published. Note the production value before and set it back after.
+- **Test runs on production** publish real files and use up numbers. Test on staging.
+
 ## Overriding
 
 Don't edit the plugin files. Override settings in the theme's `functions.php` with the `neuralab_anchor_price_config` filter; overrides apply on the site and in WP-CLI runs.
