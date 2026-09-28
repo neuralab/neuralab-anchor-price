@@ -27,7 +27,8 @@ use NeuralabAnchorPrice\Shortcode;
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NEURALAB_ANCHOR_PRICE_VERSION', '0.1.0' );
+// The Version header above is the only place the version is set.
+define( 'NEURALAB_ANCHOR_PRICE_VERSION', get_file_data( __FILE__, array( 'Version' => 'Version' ) )['Version'] );
 define( 'NEURALAB_ANCHOR_PRICE_FILE', __FILE__ );
 define( 'NEURALAB_ANCHOR_PRICE_DIR', plugin_dir_path( __FILE__ ) );
 

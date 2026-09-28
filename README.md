@@ -9,12 +9,14 @@ Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCo
 
 ## Setup
 
-1. Clone the plugin into the site's plugins folder:
-   ```sh
-   cd wp-content/plugins
-   git clone git@github.com:neuralab/neuralab-anchor-price.git
-   ```
-   No `composer install` is needed to run it. If the site's own repository tracks plugins, remove the plugin's `.git` folder after cloning.
+1. Install the plugin:
+   - **Production / staging:** download `neuralab-anchor-price-{version}.zip` from the latest [release](https://github.com/neuralab/neuralab-anchor-price/releases) and upload it in **Plugins → Add New → Upload Plugin**, or run `wp plugin install neuralab-anchor-price-{version}.zip`. The zip contains only what the site needs.
+   - **Development:** clone the repository into the plugins folder:
+     ```sh
+     cd wp-content/plugins
+     git clone git@github.com:neuralab/neuralab-anchor-price.git
+     ```
+     No `composer install` is needed to run it; only for [development](#development).
 2. Activate it in **Plugins → Installed Plugins → Neuralab Anchor Price → Activate**, or with `wp plugin activate neuralab-anchor-price`. WooCommerce must be active.
 3. Set the store details in the theme's `functions.php` (see [Overriding](#overriding)):
    ```php
@@ -36,7 +38,7 @@ Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCo
 6. Add the crontab entry (see [Daily price list](#daily-price-list)).
 7. Link `/cjenik/` from the site (menu, footer or legal page).
 
-To update later, run `git pull` in the plugin folder. If you removed its `.git` folder, clone again and copy the files over; your settings live in the theme, so nothing in the plugin folder needs keeping.
+**Updating:** on production, upload the newer release zip (WordPress offers to replace the installed version) or run `wp plugin install neuralab-anchor-price-{version}.zip --force`. In development, `git pull`. Settings live in the theme, so nothing in the plugin folder needs keeping.
 
 ## Anchor prices
 
@@ -153,6 +155,19 @@ For prices in banners or pages that don't go through WooCommerce:
 ```
 
 `show_price="yes"` prints the full price with the anchor line. For variable products use a variation ID or SKU. Without `id` or `sku` it uses the current product.
+
+## Releases
+
+Pushing a version tag builds the installable zip and publishes it as a GitHub release:
+
+1. Bump `Version:` in the header of `neuralab-anchor-price.php`. That's the only place the version is set.
+2. Commit, then tag and push:
+   ```sh
+   git tag v0.2.0
+   git push origin main v0.2.0
+   ```
+
+The workflow (`.github/workflows/release.yml`) fails if the tag doesn't match the `Version:` header. Files marked `export-ignore` in `.gitattributes` (tests, Composer, lint/test config, Git files) are left out of the zip.
 
 ## Development
 

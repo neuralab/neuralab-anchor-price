@@ -1,0 +1,44 @@
+name: Release
+
+# Pushing a tag like v0.2.0 builds an installable plugin zip and attaches it
+# to a GitHub release. Development files are left out via .gitattributes
+# (export-ignore).
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the plugin version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PLUGIN_VERSION=$(sed -n -E 's/^[[:space:]]*\*[[:space:]]*Version:[[:space:]]*([^[:space:]]+).*/\1/p' neuralab-anchor-price.php | head -1)
+
+          if [ "$TAG_VERSION" != "$PLUGIN_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match the plugin's Version header ($PLUGIN_VERSION)."
+            exit 1
+          fi
+
+      - name: Build plugin zip
+        run: |
+          git archive --format=zip --prefix=neuralab-anchor-price/ \
+            -o "neuralab-anchor-price-${GITHUB_REF_NAME#v}.zip" HEAD
+          unzip -l "neuralab-anchor-price-${GITHUB_REF_NAME#v}.zip"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "neuralab-anchor-price-${GITHUB_REF_NAME#v}.zip" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
