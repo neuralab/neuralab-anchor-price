@@ -56,12 +56,15 @@ wp --url=https://example.com neuralab-anchor-price feed generate
 
 Always pass `--url`, otherwise product links in the XML can come out as `http://localhost/…`.
 
-Run it daily from the web server user's crontab (not root's), before 08:00:
+Run it daily from the site user's crontab (`crontab -e`, not root's), before 08:00 Croatian time:
 
 ```cron
-CRON_TZ=Europe/Zagreb
-30 7 * * * cd /var/www/example.com && /usr/local/bin/wp --url=https://example.com neuralab-anchor-price feed generate >> /var/log/cjenik.log 2>&1
+30 5 * * * cd /var/www/example.com && /usr/local/bin/wp --url=https://example.com neuralab-anchor-price feed generate >/dev/null 2>&1
 ```
+
+- **Time:** cron uses the server's timezone, usually UTC. `30 5` UTC is 07:30 in Croatia in summer and 06:30 in winter, so it's before 08:00 all year. Check the server with `date`.
+- **`wp` path:** cron has a minimal `PATH`; use the full path from `which wp`.
+- **Check it ran** the next morning: `wp --url=https://example.com option get nap_feed_sequence` shows the last published number, or open `/cjenik/`.
 
 - Files are named per the regulation, e.g. `webshop_Ilica-150-Zagreb_P-01_104_01.10.2026_07-45.xml`, and stored in `wp-content/uploads/neuralab-anchor-price/`.
 - `/cjenik/` lists the archive; each file is at `/cjenik/{file}.xml`.
