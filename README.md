@@ -48,6 +48,14 @@ Each simple product and each variation has two fields under the price in the pro
 
 **Existing products:** `seed-anchor-prices` copies the current regular price into products that have no anchor price yet. The date is 10. 9. 2026 for products first published up to that day, and the publish date for products published later. It skips products that already have an anchor price; `--force` overwrites them, `--dry-run` only counts. Products repriced since their anchor date need correcting by hand.
 
+If a store's price is calculated outside WooCommerce's regular price, change the price both use with the `neuralab_anchor_price_seed_price` filter (return `''` to skip a product):
+
+```php
+add_filter( 'neuralab_anchor_price_seed_price', function ( $price, $product ) {
+	return my_calculated_price( $product ); // the store's own calculation
+}, 10, 2 );
+```
+
 ## Daily price list
 
 ```sh

@@ -70,6 +70,27 @@ final class Anchor {
 	}
 
 	/**
+	 * Price copied into the anchor price by seed-anchor-prices and for new
+	 * listings: the regular price (never the sale price, clause 1.3).
+	 *
+	 * @param WC_Product $product Simple product or variation.
+	 *
+	 * @return string Decimal price, or '' when the product has none (it is then skipped).
+	 */
+	public static function seed_price( WC_Product $product ): string {
+		/**
+		 * Filter the price used to fill in an empty anchor price.
+		 *
+		 * For stores whose selling price is calculated outside WooCommerce's
+		 * regular price. Return '' to skip the product.
+		 *
+		 * @param string     $price   Regular price.
+		 * @param WC_Product $product Simple product or variation.
+		 */
+		return (string) apply_filters( 'neuralab_anchor_price_seed_price', (string) $product->get_regular_price(), $product );
+	}
+
+	/**
 	 * Anchor date for a product that has none yet (clause 1.3).
 	 *
 	 * Products first listed on or before the default date anchor at the

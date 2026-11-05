@@ -48,7 +48,7 @@ final class Seeder {
 					continue;
 				}
 
-				$regular = (string) $product->get_regular_price();
+				$regular = Anchor::seed_price( $product );
 				$has_set = '' !== (string) $product->get_meta( Anchor::PRICE_KEY, true );
 
 				if ( '' === $regular ) {

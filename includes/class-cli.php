@@ -129,6 +129,6 @@ final class Cli {
 			return;
 		}
 
-		WP_CLI::success( 'Anchor prices set from current regular prices. Correct any product repriced since its anchor date by hand.' );
+		WP_CLI::success( 'Anchor prices set from current prices. Correct any product repriced since its anchor date by hand.' );
 	}
 }

@@ -34,6 +34,22 @@ class Test_NewListingAnchor extends TestCase {
 	}
 
 	/**
+	 * New listings use the same seed price filter as the seed command.
+	 */
+	public function test_new_product_uses_seed_price_filter(): void {
+		add_filter(
+			'neuralab_anchor_price_seed_price',
+			function () {
+				return '99.90';
+			}
+		);
+
+		$product = $this->create_simple( '20', '', null, null, null );
+
+		$this->assertSame( array( '99.90', wp_date( 'Y-m-d' ) ), $this->stored( $product->get_id() ) );
+	}
+
+	/**
 	 * A new listing that already has an anchor price is never touched.
 	 */
 	public function test_existing_anchor_is_not_overwritten(): void {

@@ -96,6 +96,38 @@ class Test_Seeder extends TestCase {
 	}
 
 	/**
+	 * The seed price filter replaces the regular price, e.g. for calculated prices;
+	 * returning '' skips the product.
+	 */
+	public function test_seed_price_filter(): void {
+		$calculated = $this->create_simple( '20' );
+		$calculated->update_meta_data( '_calculated_price', '123.45' );
+		$calculated->save_meta_data();
+		$skipped = $this->create_simple( '30' );
+
+		add_filter(
+			'neuralab_anchor_price_seed_price',
+			function ( $price, $product ) use ( $skipped ) {
+				if ( $product->get_id() === $skipped->get_id() ) {
+					return '';
+				}
+
+				$calc = (string) $product->get_meta( '_calculated_price', true );
+
+				return '' !== $calc ? $calc : $price;
+			},
+			10,
+			2
+		);
+
+		$counts = ( new Seeder() )->run();
+
+		$this->assertSame( array( '123.45', '2026-09-10' ), $this->anchor_meta( $calculated->get_id() ) );
+		$this->assertSame( array( '', '' ), $this->anchor_meta( $skipped->get_id() ) );
+		$this->assertSame( 1, $counts['skipped_no_price'] );
+	}
+
+	/**
 	 * Products without a regular price are counted and left alone.
 	 */
 	public function test_skips_products_without_regular_price(): void {

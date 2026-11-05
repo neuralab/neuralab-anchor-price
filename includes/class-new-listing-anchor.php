@@ -107,17 +107,18 @@ final class NewListingAnchor {
 		return Anchor::supports( $product )
 			&& 'publish' === $product->get_status()
 			&& '' === (string) $product->get_meta( Anchor::PRICE_KEY, true )
-			&& '' !== (string) $product->get_regular_price()
+			&& '' !== Anchor::seed_price( $product )
 			&& Anchor::is_new_listing( $product );
 	}
 
 	/**
-	 * Store the current regular price and the listing date as the anchor.
+	 * Store the current regular price (or the seed price filter's value) and
+	 * the listing date as the anchor.
 	 *
 	 * @param WC_Product $product Simple product or variation.
 	 */
 	private function set_anchor( WC_Product $product ): void {
-		$product->update_meta_data( Anchor::PRICE_KEY, (string) $product->get_regular_price() );
+		$product->update_meta_data( Anchor::PRICE_KEY, Anchor::seed_price( $product ) );
 		$product->update_meta_data( Anchor::DATE_KEY, Anchor::listing_date( $product ) );
 	}
 }
