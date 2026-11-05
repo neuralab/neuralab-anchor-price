@@ -95,7 +95,7 @@ return array(
 		'url'                   => 'url',
 		'jedinica_mjere'        => '',
 		'jedinicna_cijena'      => '',
-		'aktualna_cijena'       => 'price',
+		'maloprodajna_cijena'   => 'price',
 		'posebni_oblik_prodaje' => 'on_sale',
 		'naziv_posebnog_oblika' => 'sale_name',
 		'sidrena_cijena'        => 'anchor_price',

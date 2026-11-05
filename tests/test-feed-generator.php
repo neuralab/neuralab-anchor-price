@@ -110,7 +110,7 @@ class Test_FeedGenerator extends TestCase {
 
 		$this->assertSame( '19.99', (string) $this->row( $xml, $override->get_id() )->sidrena_cijena );
 		$this->assertSame( '2025-05-02', (string) $this->row( $xml, $override->get_id() )->datum_sidrene_cijene );
-		$this->assertSame( '18.00', (string) $this->row( $xml, $override->get_id() )->aktualna_cijena );
+		$this->assertSame( '18.00', (string) $this->row( $xml, $override->get_id() )->maloprodajna_cijena );
 		$this->assertSame( 'da', (string) $this->row( $xml, $override->get_id() )->posebni_oblik_prodaje );
 
 		$this->assertSame( '2026-09-10', (string) $this->row( $xml, $default->get_id() )->datum_sidrene_cijene );

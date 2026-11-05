@@ -30,7 +30,7 @@ class Test_FeedFields extends TestCase {
 
 		$this->assertSame( array_keys( Config::get( 'feed_fields' ) ), array_keys( $row ) );
 
-		foreach ( array( 'naziv', 'sifra', 'marka', 'jedinica_mjere', 'jedinicna_cijena', 'aktualna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika', 'sidrena_cijena', 'datum_sidrene_cijene', 'barkod' ) as $required ) {
+		foreach ( array( 'naziv', 'sifra', 'marka', 'jedinica_mjere', 'jedinicna_cijena', 'maloprodajna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika', 'sidrena_cijena', 'datum_sidrene_cijene', 'barkod' ) as $required ) {
 			$this->assertArrayHasKey( $required, $row, "Clause 2.5 column $required" );
 		}
 	}
@@ -41,7 +41,7 @@ class Test_FeedFields extends TestCase {
 	public function test_prices_use_dot_decimals(): void {
 		$row = $this->row( $this->create_simple( '1234.5', '', '1100' ) );
 
-		$this->assertSame( '1234.50', $row['aktualna_cijena'] );
+		$this->assertSame( '1234.50', $row['maloprodajna_cijena'] );
 		$this->assertSame( '1100.00', $row['sidrena_cijena'] );
 	}
 
