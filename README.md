@@ -116,7 +116,7 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 
 `feed_fields` maps each XML element to a source, in output order:
 
-- built-in: `id`, `sku`, `gtin`, `name`, `url`, `price`, `regular_price`, `on_sale`, `sale_name`, `anchor_price`, `anchor_date`, `currency`, `stock_status`
+- built-in: `id`, `sku`, `gtin`, `name`, `url`, `price`, `regular_price`, `on_sale`, `sale_name`, `anchor_price`, `anchor_date`, `currency`
 - `meta:{key}`, `attribute:{name}`, `taxonomy:{taxonomy}` (variations read from the parent when empty)
 - a function that receives the product
 - `''` for an empty column

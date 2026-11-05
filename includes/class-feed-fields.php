@@ -109,8 +109,6 @@ final class FeedFields {
 				return is_null( $anchor ) ? '' : $anchor['date'];
 			case 'currency':
 				return get_woocommerce_currency();
-			case 'stock_status':
-				return 'instock' === $product->get_stock_status() ? 'dostupno' : 'nedostupno';
 		}
 
 		return '';

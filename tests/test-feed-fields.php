@@ -30,7 +30,7 @@ class Test_FeedFields extends TestCase {
 
 		$this->assertSame( array_keys( Config::get( 'feed_fields' ) ), array_keys( $row ) );
 
-		foreach ( array( 'naziv', 'sifra', 'marka', 'jedinica_mjere', 'jedinicna_cijena', 'aktualna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika', 'sidrena_cijena', 'datum_sidrene_cijene', 'barkod', 'dostupnost' ) as $required ) {
+		foreach ( array( 'naziv', 'sifra', 'marka', 'jedinica_mjere', 'jedinicna_cijena', 'aktualna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika', 'sidrena_cijena', 'datum_sidrene_cijene', 'barkod' ) as $required ) {
 			$this->assertArrayHasKey( $required, $row, "Clause 2.5 column $required" );
 		}
 	}
@@ -67,20 +67,6 @@ class Test_FeedFields extends TestCase {
 		$this->set_config( array( 'sale_name' => 'Sniženje' ) );
 
 		$this->assertSame( 'Sniženje', $this->row( $this->create_simple( '20', '18' ) )['naziv_posebnog_oblika'] );
-	}
-
-	/**
-	 * Only "instock" is available; out of stock and backorder are not.
-	 */
-	public function test_stock_status_mapping(): void {
-		$product = $this->create_simple();
-
-		foreach ( array( 'instock' => 'dostupno', 'outofstock' => 'nedostupno', 'onbackorder' => 'nedostupno' ) as $status => $expected ) {
-			$product->set_stock_status( $status );
-			$product->save();
-
-			$this->assertSame( $expected, $this->row( wc_get_product( $product->get_id() ) )['dostupnost'], $status );
-		}
 	}
 
 	/**

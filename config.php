@@ -80,7 +80,7 @@ return array(
 	 * Feed columns, in output order: XML element => source.
 	 *
 	 * Built-in sources: id, sku, gtin, name, url, price, regular_price,
-	 * on_sale, sale_name, anchor_price, anchor_date, currency, stock_status.
+	 * on_sale, sale_name, anchor_price, anchor_date, currency.
 	 * Prefixed sources: meta:{key}, attribute:{name}, taxonomy:{taxonomy}.
 	 * A closure receives the WC_Product and returns a string.
 	 * An empty string always outputs an empty element.
@@ -102,6 +102,5 @@ return array(
 		'sidrena_cijena'        => 'anchor_price',
 		'datum_sidrene_cijene'  => 'anchor_date',
 		'valuta'                => 'currency',
-		'dostupnost'            => 'stock_status',
 	),
 );
