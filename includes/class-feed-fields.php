@@ -84,8 +84,6 @@ final class FeedFields {
 		}
 
 		switch ( $source ) {
-			case 'id':
-				return (string) $product->get_id();
 			case 'sku':
 				return $this->text( (string) $product->get_sku() );
 			case 'gtin':
@@ -107,8 +105,6 @@ final class FeedFields {
 				return is_null( $anchor ) ? '' : $this->decimal( $product, $anchor['price'] );
 			case 'anchor_date':
 				return is_null( $anchor ) ? '' : $anchor['date'];
-			case 'currency':
-				return get_woocommerce_currency();
 		}
 
 		return '';
