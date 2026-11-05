@@ -62,7 +62,7 @@ add_filter( 'neuralab_anchor_price_seed_price', function ( $price, $product ) {
 wp --url=https://example.com neuralab-anchor-price feed generate
 ```
 
-Always pass `--url`, otherwise product links in the XML can come out as `http://localhost/…`.
+Always pass `--url`, otherwise the store address in the file name and the archive links can come out as `localhost`.
 
 Run it daily from the site user's crontab (`crontab -e`, not root's), before 08:00 Croatian time:
 
@@ -116,7 +116,7 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 
 `feed_fields` maps each XML element to a source, in output order:
 
-- built-in: `sku`, `gtin`, `name`, `url`, `price`, `regular_price`, `on_sale`, `sale_name`, `anchor_price`, `anchor_date`
+- built-in: `sku`, `gtin`, `name`, `price`, `regular_price`, `on_sale`, `sale_name`, `anchor_price`, `anchor_date`
 - `meta:{key}`, `attribute:{name}`, `taxonomy:{taxonomy}` (variations read from the parent when empty)
 - a function that receives the product
 - `''` for an empty column
@@ -131,7 +131,7 @@ add_filter( 'neuralab_anchor_price_config', function ( $config ) {
 		return (string) $product->get_meta( '_unit_price', true );
 	};
 	$config['feed_fields']['redovna_cijena']   = 'regular_price'; // add a column
-	unset( $config['feed_fields']['url'] );                          // remove a column
+	unset( $config['feed_fields']['marka'] );                        // remove a column
 	return $config;
 } );
 ```

@@ -90,8 +90,6 @@ final class FeedFields {
 				return $this->text( (string) $product->get_global_unique_id() );
 			case 'name':
 				return $this->name( $product );
-			case 'url':
-				return (string) $product->get_permalink();
 			case 'price':
 				return $this->decimal( $product, (string) $product->get_price() );
 			case 'regular_price':

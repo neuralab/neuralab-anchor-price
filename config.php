@@ -79,7 +79,7 @@ return array(
 	/*
 	 * Feed columns, in output order: XML element => source.
 	 *
-	 * Built-in sources: sku, gtin, name, url, price, regular_price,
+	 * Built-in sources: sku, gtin, name, price, regular_price,
 	 * on_sale, sale_name, anchor_price, anchor_date.
 	 * Prefixed sources: meta:{key}, attribute:{name}, taxonomy:{taxonomy}.
 	 * A closure receives the WC_Product and returns a string.
@@ -92,7 +92,6 @@ return array(
 		'barkod'                => 'gtin',
 		'naziv'                 => 'name',
 		'marka'                 => 'taxonomy:product_brand',
-		'url'                   => 'url',
 		'jedinica_mjere'        => '',
 		'jedinicna_cijena'      => '',
 		'maloprodajna_cijena'   => 'price',
