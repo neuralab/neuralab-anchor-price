@@ -18,10 +18,25 @@ class Test_FeedGenerator extends TestCase {
 	/**
 	 * Generate a feed and return the result plus the parsed XML.
 	 *
+	 * The default feed has no product ID column, so by default a test-only `id`
+	 * element is added to let row() find rows.
+	 *
+	 * @param bool $with_ids Add the test-only `id` element.
+	 *
 	 * @return array{0: array, 1: SimpleXMLElement}
 	 */
-	private function generate(): array {
+	private function generate( bool $with_ids = true ): array {
+		$add_id = static function ( $fields, $product ) {
+			return array( 'id' => (string) $product->get_id() ) + $fields;
+		};
+
+		if ( $with_ids ) {
+			add_filter( 'neuralab_anchor_price_feed_fields', $add_id, 10, 2 );
+		}
+
 		$result = ( new FeedGenerator() )->generate();
+
+		remove_filter( 'neuralab_anchor_price_feed_fields', $add_id, 10 );
 
 		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : 'generate() failed' );
 
@@ -112,7 +127,7 @@ class Test_FeedGenerator extends TestCase {
 		$this->create_simple( '20', '', '19.99' );
 		$this->create_simple( '30' );
 
-		list( , $xml ) = $this->generate();
+		list( , $xml ) = $this->generate( false );
 
 		$expected = array_keys( \NeuralabAnchorPrice\Config::get( 'feed_fields' ) );
 

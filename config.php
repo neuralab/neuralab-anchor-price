@@ -79,8 +79,8 @@ return array(
 	/*
 	 * Feed columns, in output order: XML element => source.
 	 *
-	 * Built-in sources: id, sku, gtin, name, url, price, regular_price,
-	 * on_sale, sale_name, anchor_price, anchor_date, currency.
+	 * Built-in sources: sku, gtin, name, url, price, regular_price,
+	 * on_sale, sale_name, anchor_price, anchor_date.
 	 * Prefixed sources: meta:{key}, attribute:{name}, taxonomy:{taxonomy}.
 	 * A closure receives the WC_Product and returns a string.
 	 * An empty string always outputs an empty element.
@@ -88,7 +88,6 @@ return array(
 	 * Columns with no native WooCommerce source are empty by default.
 	 */
 	'feed_fields'         => array(
-		'id'                    => 'id',
 		'sifra'                 => 'sku',
 		'barkod'                => 'gtin',
 		'naziv'                 => 'name',
@@ -101,6 +100,5 @@ return array(
 		'naziv_posebnog_oblika' => 'sale_name',
 		'sidrena_cijena'        => 'anchor_price',
 		'datum_sidrene_cijene'  => 'anchor_date',
-		'valuta'                => 'currency',
 	),
 );
