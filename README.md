@@ -190,6 +190,19 @@ For prices in banners or pages that don't go through WooCommerce:
 
 `show_price="yes"` prints the full price with the anchor line. For variable products use a variation ID or SKU. Without `id` or `sku` it uses the current product.
 
+## Translations
+
+The product editor labels and help texts are translated into Croatian (`languages/neuralab-anchor-price-hr.po`/`.mo`). They load when the site language is Croatian. Front-end wording (`display_label`) is set in `config.php`, not in the translation files.
+
+After changing a translatable string, regenerate the template, update the `.po` and compile the `.mo`:
+
+```sh
+wp i18n make-pot . languages/neuralab-anchor-price.pot --domain=neuralab-anchor-price --exclude=vendor,tests,bin,assets
+wp i18n update-po languages/neuralab-anchor-price.pot languages
+# translate new entries in languages/neuralab-anchor-price-hr.po, then
+wp i18n make-mo languages
+```
+
 ## Releases
 
 Pushing a version tag builds the installable zip and publishes it as a GitHub release:

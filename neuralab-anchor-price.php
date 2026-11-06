@@ -8,6 +8,7 @@
  * Author: development@neuralab.net
  * Author URI: https://www.neuralab.net
  * Text Domain: neuralab-anchor-price
+ * Domain Path: /languages
  * Requires at least: 6.5
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -58,6 +59,7 @@ register_deactivation_hook( __FILE__, 'neuralab_anchor_price_deactivate' );
 
 add_action( 'before_woocommerce_init', 'neuralab_anchor_price_declare_hpos' );
 add_action( 'plugins_loaded', 'neuralab_anchor_price_init' );
+add_action( 'init', 'neuralab_anchor_price_load_textdomain' );
 
 /**
  * Starts the plugin once all plugins are loaded.
@@ -91,6 +93,13 @@ function neuralab_anchor_price_init(): void {
 	if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		Cli::register();
 	}
+}
+
+/**
+ * Loads the translations shipped in /languages.
+ */
+function neuralab_anchor_price_load_textdomain(): void {
+	load_plugin_textdomain( 'neuralab-anchor-price', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 }
 
 /**
