@@ -30,9 +30,24 @@ class Test_FeedFields extends TestCase {
 
 		$this->assertSame( array_keys( Config::get( 'feed_fields' ) ), array_keys( $row ) );
 
-		foreach ( array( 'naziv', 'sifra', 'marka', 'jedinica_mjere', 'jedinicna_cijena', 'maloprodajna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika', 'sidrena_cijena', 'datum_sidrene_cijene', 'barkod' ) as $required ) {
+		foreach ( array( 'naziv', 'sifra', 'marka', 'neto_kolicina', 'jedinica_mjere', 'jedinicna_cijena', 'maloprodajna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika', 'sidrena_cijena', 'datum_sidrene_cijene', 'barkod' ) as $required ) {
 			$this->assertArrayHasKey( $required, $row, "Clause 2.5 column $required" );
 		}
+	}
+
+	/**
+	 * neto_kolicina has no native source: empty by default, filled when mapped.
+	 */
+	public function test_neto_kolicina_is_empty_unless_mapped(): void {
+		$product = $this->create_simple();
+		$product->update_meta_data( '_net_quantity', '500' );
+		$product->save();
+
+		$this->assertSame( '', $this->row( $product )['neto_kolicina'] );
+
+		$this->set_config( array( 'feed_fields' => array( 'neto_kolicina' => 'meta:_net_quantity' ) ) );
+
+		$this->assertSame( '500', $this->row( $product )['neto_kolicina'] );
 	}
 
 	/**

@@ -121,11 +121,12 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 - a function that receives the product
 - `''` for an empty column
 
-Brand comes from WooCommerce's built-in Brands. Products with a sale price get `posebni_oblik_prodaje` = `da` and `naziv_posebnog_oblika` = `Akcijska prodaja` (the `sale_name` setting); others get `ne` and an empty name. Unit of measure and unit price are empty until mapped.
+Brand comes from WooCommerce's built-in Brands. Products with a sale price get `posebni_oblik_prodaje` = `da` and `naziv_posebnog_oblika` = `Akcijska prodaja` (the `sale_name` setting); others get `ne` and an empty name. Net quantity, unit of measure and unit price are empty until mapped.
 
 ```php
 add_filter( 'neuralab_anchor_price_config', function ( $config ) {
 	$config['feed_fields']['marka']            = 'taxonomy:pwb-brand';
+	$config['feed_fields']['neto_kolicina']    = 'attribute:pa_neto-kolicina';
 	$config['feed_fields']['jedinica_mjere']   = 'attribute:pa_jedinica-mjere';
 	$config['feed_fields']['jedinicna_cijena'] = function ( $product ) {
 		return (string) $product->get_meta( '_unit_price', true );

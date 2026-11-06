@@ -92,6 +92,7 @@ return array(
 		'barkod'                => 'gtin',
 		'naziv'                 => 'name',
 		'marka'                 => 'taxonomy:product_brand',
+		'neto_kolicina'         => '',
 		'jedinica_mjere'        => '',
 		'jedinicna_cijena'      => '',
 		'maloprodajna_cijena'   => 'price',
