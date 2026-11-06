@@ -235,7 +235,7 @@ final class Cli {
 	/**
 	 * Set the sale name on selected products.
 	 *
-	 * The name is used for `naziv_posebnog_oblika` while a product is on sale.
+	 * The name is used for `naziv_posebnog_oblika_prodaje` while a product is on sale.
 	 * It is written to simple products and variations; a variable product
 	 * covers all its variations. Any other name on a selected product is
 	 * overwritten. At least one selector is required.

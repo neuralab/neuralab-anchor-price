@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Finds products and sets or clears their sale name (`Anchor::SALE_NAME_KEY`,
- * feed column `naziv_posebnog_oblika`). The name lives on simple products
+ * feed column `naziv_posebnog_oblika_prodaje`). The name lives on simple products
  * and variations; variable parents hold none. Used by
  * `wp neuralab-anchor-price sale-name`.
  */

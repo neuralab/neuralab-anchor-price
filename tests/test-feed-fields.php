@@ -31,7 +31,7 @@ class Test_FeedFields extends TestCase {
 
 		$this->assertSame( array_keys( Config::get( 'feed_fields' ) ), array_keys( $row ) );
 
-		foreach ( array( 'naziv', 'sifra', 'marka', 'neto_kolicina', 'jedinica_mjere', 'jedinicna_cijena', 'maloprodajna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika', 'sidrena_cijena', 'datum_sidrene_cijene', 'barkod' ) as $required ) {
+		foreach ( array( 'naziv', 'sifra', 'marka', 'neto_kolicina', 'jedinica_mjere', 'jedinicna_cijena', 'maloprodajna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika_prodaje', 'sidrena_cijena', 'datum_sidrene_cijene', 'barkod' ) as $required ) {
 			$this->assertArrayHasKey( $required, $row, "Clause 2.5 column $required" );
 		}
 	}
@@ -62,7 +62,7 @@ class Test_FeedFields extends TestCase {
 	}
 
 	/**
-	 * When posebni_oblik_prodaje is "da", naziv_posebnog_oblika must name it;
+	 * When posebni_oblik_prodaje is "da", naziv_posebnog_oblika_prodaje must name it;
 	 * otherwise both say there is no special form of sale.
 	 */
 	public function test_sale_name_follows_on_sale(): void {
@@ -70,10 +70,10 @@ class Test_FeedFields extends TestCase {
 		$regular = $this->row( $this->create_simple( '20' ) );
 
 		$this->assertSame( 'da', $on_sale['posebni_oblik_prodaje'] );
-		$this->assertSame( 'Akcijska prodaja', $on_sale['naziv_posebnog_oblika'] );
+		$this->assertSame( 'Akcijska prodaja', $on_sale['naziv_posebnog_oblika_prodaje'] );
 
 		$this->assertSame( 'ne', $regular['posebni_oblik_prodaje'] );
-		$this->assertSame( '', $regular['naziv_posebnog_oblika'] );
+		$this->assertSame( '', $regular['naziv_posebnog_oblika_prodaje'] );
 	}
 
 	/**
@@ -82,7 +82,7 @@ class Test_FeedFields extends TestCase {
 	public function test_sale_name_is_configurable(): void {
 		$this->set_config( array( 'sale_name' => 'Sniženje' ) );
 
-		$this->assertSame( 'Sniženje', $this->row( $this->create_simple( '20', '18' ) )['naziv_posebnog_oblika'] );
+		$this->assertSame( 'Sniženje', $this->row( $this->create_simple( '20', '18' ) )['naziv_posebnog_oblika_prodaje'] );
 	}
 
 	/**
@@ -98,9 +98,9 @@ class Test_FeedFields extends TestCase {
 			$product->save();
 		}
 
-		$this->assertSame( 'Black Friday', $this->row( $named )['naziv_posebnog_oblika'] );
-		$this->assertSame( 'Akcijska prodaja', $this->row( $default )['naziv_posebnog_oblika'] );
-		$this->assertSame( '', $this->row( $regular )['naziv_posebnog_oblika'] );
+		$this->assertSame( 'Black Friday', $this->row( $named )['naziv_posebnog_oblika_prodaje'] );
+		$this->assertSame( 'Akcijska prodaja', $this->row( $default )['naziv_posebnog_oblika_prodaje'] );
+		$this->assertSame( '', $this->row( $regular )['naziv_posebnog_oblika_prodaje'] );
 	}
 
 	/**
@@ -114,15 +114,15 @@ class Test_FeedFields extends TestCase {
 			)
 		);
 
-		$this->assertSame( 'Akcijska prodaja', $this->row( $variations['blue'] )['naziv_posebnog_oblika'] );
+		$this->assertSame( 'Akcijska prodaja', $this->row( $variations['blue'] )['naziv_posebnog_oblika_prodaje'] );
 
 		$parent->update_meta_data( Anchor::SALE_NAME_KEY, 'Black Friday' );
 		$parent->save();
 		$variations['red']->update_meta_data( Anchor::SALE_NAME_KEY, 'Ljetno sniženje' );
 		$variations['red']->save();
 
-		$this->assertSame( 'Black Friday', $this->row( $variations['blue'] )['naziv_posebnog_oblika'] );
-		$this->assertSame( 'Ljetno sniženje', $this->row( $variations['red'] )['naziv_posebnog_oblika'] );
+		$this->assertSame( 'Black Friday', $this->row( $variations['blue'] )['naziv_posebnog_oblika_prodaje'] );
+		$this->assertSame( 'Ljetno sniženje', $this->row( $variations['red'] )['naziv_posebnog_oblika_prodaje'] );
 	}
 
 	/**
@@ -203,7 +203,7 @@ class Test_FeedFields extends TestCase {
 				$this->assertSame( 'webshop', $context );
 
 				if ( 'da' === $fields['posebni_oblik_prodaje'] ) {
-					$fields['naziv_posebnog_oblika'] = 'Jesenska akcija';
+					$fields['naziv_posebnog_oblika_prodaje'] = 'Jesenska akcija';
 				}
 
 				return $fields;
@@ -212,7 +212,7 @@ class Test_FeedFields extends TestCase {
 			3
 		);
 
-		$this->assertSame( 'Jesenska akcija', $this->row( $this->create_simple( '20', '18' ) )['naziv_posebnog_oblika'] );
-		$this->assertSame( '', $this->row( $this->create_simple( '20' ) )['naziv_posebnog_oblika'] );
+		$this->assertSame( 'Jesenska akcija', $this->row( $this->create_simple( '20', '18' ) )['naziv_posebnog_oblika_prodaje'] );
+		$this->assertSame( '', $this->row( $this->create_simple( '20' ) )['naziv_posebnog_oblika_prodaje'] );
 	}
 }

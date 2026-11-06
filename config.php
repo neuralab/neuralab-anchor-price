@@ -71,7 +71,7 @@ return array(
 	/*
 	 * Default name of the special form of sale for products on sale (source
 	 * `sale_name`). posebni_oblik_prodaje is "da" whenever WooCommerce has a
-	 * sale price, so naziv_posebnog_oblika must name it. A product's own
+	 * sale price, so naziv_posebnog_oblika_prodaje must name it. A product's own
 	 * "Sale name" field (_nap_sale_name) takes precedence; set it in bulk with
 	 * `wp neuralab-anchor-price sale-name set`.
 	 */
@@ -89,17 +89,17 @@ return array(
 	 * Columns with no native WooCommerce source are empty by default.
 	 */
 	'feed_fields'         => array(
-		'sifra'                 => 'sku',
-		'barkod'                => 'gtin',
-		'naziv'                 => 'name',
-		'marka'                 => 'taxonomy:product_brand',
-		'neto_kolicina'         => '',
-		'jedinica_mjere'        => '',
-		'jedinicna_cijena'      => '',
-		'maloprodajna_cijena'   => 'price',
-		'posebni_oblik_prodaje' => 'on_sale',
-		'naziv_posebnog_oblika' => 'sale_name',
-		'sidrena_cijena'        => 'anchor_price',
-		'datum_sidrene_cijene'  => 'anchor_date',
+		'sifra'                         => 'sku',
+		'barkod'                        => 'gtin',
+		'naziv'                         => 'name',
+		'marka'                         => 'taxonomy:product_brand',
+		'neto_kolicina'                 => '',
+		'jedinica_mjere'                => '',
+		'jedinicna_cijena'              => '',
+		'maloprodajna_cijena'           => 'price',
+		'posebni_oblik_prodaje'         => 'on_sale',
+		'naziv_posebnog_oblika_prodaje' => 'sale_name',
+		'sidrena_cijena'                => 'anchor_price',
+		'datum_sidrene_cijene'          => 'anchor_date',
 	),
 );
