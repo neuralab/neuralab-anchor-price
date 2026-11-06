@@ -60,7 +60,7 @@ add_filter( 'neuralab_anchor_price_seed_price', function ( $price, $product ) {
 
 `naziv_posebnog_oblika` names the special form of sale for products on sale. It is `Akcijska prodaja` (the `sale_name` setting) unless the product has its own **Sale name**, a field under the anchor date in the product editor (simple products and variations). Several named sales can run at the same time. A name is only used while the product is on sale. A variation without a name uses its parent's, if it has one.
 
-Set and clear names in batches with WP-CLI. Products are selected with `--ids`, `--skus`, `--category`, `--tag` (comma-separated) and `--on-sale`. `--on-sale` alone selects everything on sale; with other selectors it keeps only the ones on sale. A variable product covers all its variations. Every command takes `--dry-run`.
+Set and clear names in batches with WP-CLI. Products are selected with `--ids`, `--skus`, `--category`, `--tag` (comma-separated) and `--on-sale`. `--on-sale` alone selects everything on sale; with other selectors it keeps only the ones on sale. A variable product covers all its variations. `set` overwrites any name the selected products already have. `set` and `clear` take `--dry-run`.
 
 ```sh
 # Set a name (overwrites any other name on the selected products)
