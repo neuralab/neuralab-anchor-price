@@ -7,6 +7,7 @@
 
 namespace NeuralabAnchorPrice\Tests;
 
+use NeuralabAnchorPrice\Anchor;
 use NeuralabAnchorPrice\Config;
 use NeuralabAnchorPrice\FeedFields;
 use WC_Product_Attribute;
@@ -82,6 +83,46 @@ class Test_FeedFields extends TestCase {
 		$this->set_config( array( 'sale_name' => 'Sniženje' ) );
 
 		$this->assertSame( 'Sniženje', $this->row( $this->create_simple( '20', '18' ) )['naziv_posebnog_oblika'] );
+	}
+
+	/**
+	 * A product's own sale name wins over the config default, but only while it is on sale.
+	 */
+	public function test_own_sale_name_overrides_default_while_on_sale(): void {
+		$named   = $this->create_simple( '20', '18' );
+		$default = $this->create_simple( '20', '18' );
+		$regular = $this->create_simple( '20' );
+
+		foreach ( array( $named, $regular ) as $product ) {
+			$product->update_meta_data( Anchor::SALE_NAME_KEY, 'Black Friday' );
+			$product->save();
+		}
+
+		$this->assertSame( 'Black Friday', $this->row( $named )['naziv_posebnog_oblika'] );
+		$this->assertSame( 'Akcijska prodaja', $this->row( $default )['naziv_posebnog_oblika'] );
+		$this->assertSame( '', $this->row( $regular )['naziv_posebnog_oblika'] );
+	}
+
+	/**
+	 * A variation uses its own name, then its parent's, then the default.
+	 */
+	public function test_variation_sale_name_falls_back_to_parent(): void {
+		list( $parent, $variations ) = $this->create_variable(
+			array(
+				'blue' => array( 'sale' => '30' ),
+				'red'  => array( 'sale' => '30' ),
+			)
+		);
+
+		$this->assertSame( 'Akcijska prodaja', $this->row( $variations['blue'] )['naziv_posebnog_oblika'] );
+
+		$parent->update_meta_data( Anchor::SALE_NAME_KEY, 'Black Friday' );
+		$parent->save();
+		$variations['red']->update_meta_data( Anchor::SALE_NAME_KEY, 'Ljetno sniženje' );
+		$variations['red']->save();
+
+		$this->assertSame( 'Black Friday', $this->row( $variations['blue'] )['naziv_posebnog_oblika'] );
+		$this->assertSame( 'Ljetno sniženje', $this->row( $variations['red'] )['naziv_posebnog_oblika'] );
 	}
 
 	/**

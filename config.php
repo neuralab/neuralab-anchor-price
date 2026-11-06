@@ -69,10 +69,11 @@ return array(
 	'display_css'         => '.nap-anchor-price{display:block;font-size:.875em}',
 
 	/*
-	 * Name of the special form of sale for products on sale (source `sale_name`).
-	 * posebni_oblik_prodaje is "da" whenever WooCommerce has a sale price, so
-	 * naziv_posebnog_oblika must name it. Named promotions can override it per
-	 * row with the neuralab_anchor_price_feed_fields filter.
+	 * Default name of the special form of sale for products on sale (source
+	 * `sale_name`). posebni_oblik_prodaje is "da" whenever WooCommerce has a
+	 * sale price, so naziv_posebnog_oblika must name it. A product's own
+	 * "Sale name" field (_nap_sale_name) takes precedence; set it in bulk with
+	 * `wp neuralab-anchor-price sale-name set`.
 	 */
 	'sale_name'           => 'Akcijska prodaja',
 

@@ -46,6 +46,7 @@ require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-xml-file-writer.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-feed-generator.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-feed-endpoint.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-seeder.php';
+require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-sale-name.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-new-listing-anchor.php';
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {

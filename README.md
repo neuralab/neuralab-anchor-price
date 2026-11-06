@@ -56,6 +56,28 @@ add_filter( 'neuralab_anchor_price_seed_price', function ( $price, $product ) {
 }, 10, 2 );
 ```
 
+## Sale names
+
+`naziv_posebnog_oblika` names the special form of sale for products on sale. It is `Akcijska prodaja` (the `sale_name` setting) unless the product has its own **Sale name**, a field under the anchor date in the product editor (simple products and variations). Several named sales can run at the same time. A name is only used while the product is on sale. A variation without a name uses its parent's, if it has one.
+
+Set and clear names in batches with WP-CLI. Products are selected with `--ids`, `--skus`, `--category`, `--tag` (comma-separated) and `--on-sale`. `--on-sale` alone selects everything on sale; with other selectors it keeps only the ones on sale. A variable product covers all its variations. Every command takes `--dry-run`.
+
+```sh
+# Set a name (overwrites any other name on the selected products)
+wp neuralab-anchor-price sale-name set "Black Friday" --category=obuca --on-sale
+wp neuralab-anchor-price sale-name set "Ljetno sniženje" --skus=A-100,A-101
+
+# Remove a name from every product that has it, or from selected products
+wp neuralab-anchor-price sale-name clear "Black Friday"
+wp neuralab-anchor-price sale-name clear --category=obuca
+
+# See which names are in use, and where
+wp neuralab-anchor-price sale-name list
+wp neuralab-anchor-price sale-name list "Black Friday" --format=ids
+```
+
+Names are not cleared when a sale ends. Clear them when the promotion is over, otherwise a product that later goes on sale in a different promotion still shows the old name.
+
 ## Daily price list
 
 ```sh
@@ -109,7 +131,7 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 | `display_label` | `Cijena na {date}: {price}` | Front-end wording |
 | `display_date_format` | `j. n. Y.` | Date format for `{date}` |
 | `display_css` | `.nap-anchor-price{display:block;font-size:.875em}` | `''` to style it in the theme |
-| `sale_name` | `Akcijska prodaja` | `naziv_posebnog_oblika` for products on sale |
+| `sale_name` | `Akcijska prodaja` | Default `naziv_posebnog_oblika` for products on sale that have no sale name of their own |
 | `feed_fields` | see `config.php` | XML columns and their sources |
 
 ### Feed fields
@@ -121,7 +143,7 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 - a function that receives the product
 - `''` for an empty column
 
-Brand comes from WooCommerce's built-in Brands. Products with a sale price get `posebni_oblik_prodaje` = `da` and `naziv_posebnog_oblika` = `Akcijska prodaja` (the `sale_name` setting); others get `ne` and an empty name. Net quantity, unit of measure and unit price are empty until mapped.
+Brand comes from WooCommerce's built-in Brands. Products with a sale price get `posebni_oblik_prodaje` = `da` and `naziv_posebnog_oblika` = their own sale name, or `Akcijska prodaja` (the `sale_name` setting) if they have none; others get `ne` and an empty name. Net quantity, unit of measure and unit price are empty until mapped.
 
 ```php
 add_filter( 'neuralab_anchor_price_config', function ( $config ) {
