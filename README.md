@@ -48,6 +48,13 @@ Each simple product and each variation has two fields under the price in the pro
 
 **Existing products:** `seed-anchor-prices` copies the current regular price into products that have no anchor price yet. The date is 10. 9. 2026 for products first published up to that day, and the publish date for products published later. It skips products that already have an anchor price; `--force` overwrites them, `--dry-run` only counts. Products repriced since their anchor date need correcting by hand.
 
+**From a price snapshot:** if you have the regular prices as they were on the anchor date, import them instead of seeding. The CSV needs a header row with `product_id` and `regular_price` (other columns are ignored). Use variation IDs for variable products. Every row gets the same date, `--date` or the default 10. 9. 2026. Products that already have an anchor price are skipped, `--force` overwrites them, `--dry-run` only counts. Run it before `seed-anchor-prices`, which then fills in the rest.
+
+```sh
+wp neuralab-anchor-price import-anchor-prices regular-prices-2026-09-10.csv --dry-run
+wp neuralab-anchor-price import-anchor-prices regular-prices-2026-09-10.csv
+```
+
 If a store's price is calculated outside WooCommerce's regular price, change the price both use with the `neuralab_anchor_price_seed_price` filter (return `''` to skip a product):
 
 ```php

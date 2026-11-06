@@ -14,7 +14,7 @@ use WP_CLI;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * `wp neuralab-anchor-price feed generate`, `seed-anchor-prices` and `sale-name`.
+ * `wp neuralab-anchor-price feed generate`, `seed-anchor-prices`, `import-anchor-prices` and `sale-name`.
  */
 final class Cli {
 	/**
@@ -150,6 +150,39 @@ final class Cli {
 				),
 			)
 		);
+
+		WP_CLI::add_command(
+			'neuralab-anchor-price import-anchor-prices',
+			array( $cli, 'import_anchor_prices' ),
+			array(
+				'shortdesc' => 'Import anchor prices from a CSV snapshot (product_id, regular_price).',
+				'synopsis'  => array(
+					array(
+						'type'        => 'positional',
+						'name'        => 'file',
+						'description' => 'Path to the CSV file.',
+					),
+					array(
+						'type'        => 'assoc',
+						'name'        => 'date',
+						'description' => 'Anchor date (Y-m-d) set on every imported product.',
+						'optional'    => true,
+					),
+					array(
+						'type'        => 'flag',
+						'name'        => 'dry-run',
+						'description' => 'Show counts without writing anything.',
+						'optional'    => true,
+					),
+					array(
+						'type'        => 'flag',
+						'name'        => 'force',
+						'description' => 'Also overwrite anchor prices that are already set.',
+						'optional'    => true,
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -230,6 +263,56 @@ final class Cli {
 		}
 
 		WP_CLI::success( 'Anchor prices set from current prices. Correct any product repriced since its anchor date by hand.' );
+	}
+
+	/**
+	 * Import anchor prices from a CSV snapshot.
+	 *
+	 * The file needs a header row with `product_id` and `regular_price`
+	 * columns; other columns are ignored. Every imported product gets the
+	 * given date (default: the default anchor date). Products that already
+	 * have an anchor price are skipped unless --force is passed. Variable
+	 * products carry no anchor price and are skipped; use variation IDs.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp neuralab-anchor-price import-anchor-prices prices.csv --dry-run
+	 *     wp neuralab-anchor-price import-anchor-prices prices.csv --date=2026-09-10
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Associative arguments.
+	 */
+	public function import_anchor_prices( $args, $assoc_args ): void {
+		$dry_run = (bool) \WP_CLI\Utils\get_flag_value( $assoc_args, 'dry-run', false );
+		$force   = (bool) \WP_CLI\Utils\get_flag_value( $assoc_args, 'force', false );
+		$date    = (string) \WP_CLI\Utils\get_flag_value( $assoc_args, 'date', Anchor::default_date() );
+		$verb    = $dry_run ? 'Would import' : 'Imported';
+
+		try {
+			$counts = ( new Importer() )->run( (string) $args[0], $date, $dry_run, $force );
+		} catch ( \InvalidArgumentException $e ) {
+			WP_CLI::error( $e->getMessage() );
+		}
+
+		WP_CLI::log( sprintf( '%s: %d', $verb, $counts['imported'] ) );
+
+		if ( $force ) {
+			WP_CLI::log( sprintf( '%s (overwrite): %d', $verb, $counts['overwritten'] ) );
+		} else {
+			WP_CLI::log( sprintf( 'Skipped, anchor price already set: %d', $counts['skipped_has_set'] ) );
+		}
+
+		WP_CLI::log( sprintf( 'Skipped, variable or other product type: %d', $counts['skipped_type'] ) );
+		WP_CLI::log( sprintf( 'Skipped, duplicate ID in file: %d', $counts['skipped_duplicate'] ) );
+		WP_CLI::log( sprintf( 'Product not found: %d', $counts['not_found'] ) );
+		WP_CLI::log( sprintf( 'Invalid row: %d', $counts['invalid'] ) );
+
+		if ( $dry_run ) {
+			WP_CLI::success( 'Dry run, nothing written.' );
+			return;
+		}
+
+		WP_CLI::success( sprintf( 'Anchor prices imported with date %s.', $date ) );
 	}
 
 	/**
