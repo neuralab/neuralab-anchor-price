@@ -9,14 +9,9 @@ Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCo
 
 ## Setup
 
-1. Install the plugin:
-   - **Production / staging:** download `neuralab-anchor-price-{version}.zip` from the latest [release](https://github.com/neuralab/neuralab-anchor-price/releases) and upload it in **Plugins → Add New → Upload Plugin**, or run `wp plugin install neuralab-anchor-price-{version}.zip`. The zip contains only what the site needs.
-   - **Development:** clone the repository into the plugins folder:
-     ```sh
-     cd wp-content/plugins
-     git clone git@github.com:neuralab/neuralab-anchor-price.git
-     ```
-     No `composer install` is needed to run it; only for [development](#development).
+1. Install the latest release:
+   - **In the browser:** open the [latest release](https://github.com/neuralab/neuralab-anchor-price/releases/latest), download `neuralab-anchor-price-{version}.zip` and upload it in **Plugins → Add New → Upload Plugin**.
+   - **With WP-CLI:** run `wp plugin install neuralab-anchor-price-{version}.zip` on the downloaded file (copy it to the server first).
 2. Activate it in **Plugins → Installed Plugins → Neuralab Anchor Price → Activate**, or with `wp plugin activate neuralab-anchor-price`. WooCommerce must be active.
 3. Set the store details in the theme's `functions.php` (see [Overriding](#overriding)):
    ```php
@@ -38,7 +33,7 @@ Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCo
 6. Add the crontab entry (see [Daily price list](#daily-price-list)).
 7. Link `/cjenik/` from the site (menu, footer or legal page).
 
-**Updating:** on production, upload the newer release zip (WordPress offers to replace the installed version) or run `wp plugin install neuralab-anchor-price-{version}.zip --force`. In development, `git pull`. Settings live in the theme, so nothing in the plugin folder needs keeping.
+**Updating:** install the latest release the same way. WordPress asks to replace the installed version, or add `--force` to `wp plugin install`. Settings live in the theme, so nothing in the plugin folder needs keeping.
 
 ## Anchor prices
 
@@ -225,7 +220,12 @@ The workflow (`.github/workflows/release.yml`) fails if the tag doesn't match th
 
 ## Development
 
+Clone the repository into the plugins folder. No `composer install` is needed to run the plugin, only for linting and tests. Update with `git pull`.
+
 ```sh
+cd wp-content/plugins
+git clone git@github.com:neuralab/neuralab-anchor-price.git
+cd neuralab-anchor-price
 composer install
 composer lint   # WordPress Coding Standards
 composer fix
