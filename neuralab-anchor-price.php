@@ -35,6 +35,7 @@ define( 'NEURALAB_ANCHOR_PRICE_DIR', plugin_dir_path( __FILE__ ) );
 
 // Class files only declare classes; nothing runs until neuralab_anchor_price_init().
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-config.php';
+require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-gate.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-anchor.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-product-fields.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-price-display.php';

@@ -115,6 +115,16 @@ final class FeedEndpoint {
 			return;
 		}
 
+		// Off: behave as if the route did not exist.
+		if ( ! Gate::is_enabled( Gate::CONTEXT_FEED ) ) {
+			global $wp_query;
+
+			$wp_query->set_404();
+			status_header( 404 );
+			nocache_headers();
+			return;
+		}
+
 		switch ( $route ) {
 			case 'index':
 				$this->send_headers( 'application/xml; charset=UTF-8' );
