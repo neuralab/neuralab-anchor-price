@@ -230,11 +230,12 @@ wp i18n make-mo languages
 Pushing a version tag builds the installable zip and publishes it as a GitHub release:
 
 1. Bump `Version:` in the header of `neuralab-anchor-price.php`. That's the only place the version is set.
-2. Commit, then tag and push:
+2. Commit, then create an annotated tag whose message is the release description, and push:
    ```sh
-   git tag v0.2.0
-   git push origin main v0.2.0
+   git tag -a v0.2.2 -m "Short title" -m "What changed, one line per change."
+   git push origin main v0.2.2
    ```
+   The tag message becomes the top of the release notes, followed by the generated list of commits.
 
 The workflow (`.github/workflows/release.yml`) fails if the tag doesn't match the `Version:` header. Files marked `export-ignore` in `.gitattributes` (tests, Composer, lint/test config, Git files) are left out of the zip.
 

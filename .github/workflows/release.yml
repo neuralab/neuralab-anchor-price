@@ -1,7 +1,8 @@
 name: Release
 
 # Pushing a tag like v0.2.0 builds an installable plugin zip and attaches it
-# to a GitHub release. Development files are left out via .gitattributes
+# to a GitHub release, described by the annotated tag's message plus the
+# generated change list. Development files are left out via .gitattributes
 # (export-ignore).
 
 on:
@@ -38,7 +39,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The description is the annotated tag's message. Fetch the tag
+          # again: checkout can leave only the commit it points to.
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          NOTES=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")
+
           gh release create "$GITHUB_REF_NAME" \
             "neuralab-anchor-price-${GITHUB_REF_NAME#v}.zip" \
             --title "$GITHUB_REF_NAME" \
+            --notes "$NOTES" \
             --generate-notes
