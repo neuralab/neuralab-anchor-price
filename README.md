@@ -192,6 +192,26 @@ For prices in banners or pages that don't go through WooCommerce:
 
 `show_price="yes"` prints the full price with the anchor line. For variable products use a variation ID or SKU. Without `id` or `sku` it uses the current product.
 
+### Turning it on or off
+
+The plugin is always on. To turn it off under some condition, hook the `neuralab_anchor_price_enabled` filter in the theme's `functions.php` and return `true` or `false`. The plugin doesn't know or care what the condition is. The filter gets `$enabled` (default `true`) and a `$context`: `display` (product, cart and checkout pages), `shortcode` or `feed` (the `/cjenik/` pages).
+
+Off means no anchor line on the front end, no shortcode output and a 404 on `/cjenik/`. Anchor price data is still saved (admin fields, automatic anchors for new products), and `wp neuralab-anchor-price feed generate` still runs. Generate the price list only for the sites or domains that need it, for example with `--url`.
+
+Turn it off only when you positively know the condition is met, and return `$enabled` otherwise. If the condition can't be determined, such as in WP-CLI or when the plugin you check is inactive, the plugin then stays on.
+
+```php
+add_filter( 'neuralab_anchor_price_enabled', function ( $enabled, $context ) {
+	// Your condition goes here. Return false to turn the plugin off.
+	// A language, currency, domain or anything else that comes down to true or false.
+	$is_off = false;
+
+	return $is_off ? false : $enabled;
+}, 10, 2 );
+```
+
+The plugin asks when each hook runs, not when it loads, so conditions that are only known once the request is routed (the current language, or the host with a domain per language) are available. Mini-cart and cart AJAX requests need that condition to resolve in AJAX too; check this on staging. A full-page cache that ignores what the condition depends on can serve the wrong version.
+
 ## Translations
 
 The product editor labels and help texts are translated into Croatian (`languages/neuralab-anchor-price-hr.po`/`.mo`). They load when the site language is Croatian. Front-end wording (`display_label`) is set in `config.php`, not in the translation files.

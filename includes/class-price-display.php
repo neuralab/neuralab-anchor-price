@@ -44,6 +44,10 @@ final class PriceDisplay {
 			return $html;
 		}
 
+		if ( ! Gate::is_enabled() ) {
+			return $html;
+		}
+
 		if ( ! $product instanceof WC_Product ) {
 			return $html;
 		}
@@ -62,6 +66,10 @@ final class PriceDisplay {
 	 */
 	public function cart_item_price( $html, $cart_item, $context = 'cart' ) {
 		if ( ! isset( $cart_item['data'] ) || ! $cart_item['data'] instanceof WC_Product ) {
+			return $html;
+		}
+
+		if ( ! Gate::is_enabled() ) {
 			return $html;
 		}
 
@@ -99,7 +107,7 @@ final class PriceDisplay {
 	 * @return bool
 	 */
 	public function show_variation_price( $show, $product, $variation ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Filter signature.
-		if ( $variation instanceof WC_Product && null !== Anchor::get( $variation ) ) {
+		if ( Gate::is_enabled() && $variation instanceof WC_Product && null !== Anchor::get( $variation ) ) {
 			return true;
 		}
 
@@ -110,6 +118,10 @@ final class PriceDisplay {
 	 * Print the configured CSS. An empty `display_css` leaves styling to the theme.
 	 */
 	public function enqueue_style(): void {
+		if ( ! Gate::is_enabled() ) {
+			return;
+		}
+
 		$css = trim( (string) Config::get( 'display_css' ) );
 
 		if ( '' === $css ) {

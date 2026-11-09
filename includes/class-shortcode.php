@@ -42,6 +42,10 @@ final class Shortcode {
 	 * @return string Empty string when the product has no anchor price.
 	 */
 	public function render( $atts ): string {
+		if ( ! Gate::is_enabled( Gate::CONTEXT_SHORTCODE ) ) {
+			return '';
+		}
+
 		$atts = shortcode_atts(
 			array(
 				'id'         => '',
