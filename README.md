@@ -99,7 +99,7 @@ Run it daily from the site user's crontab (`crontab -e`, not root's), before 08:
 - **Check it ran** the next morning: `wp --url=https://example.com option get nap_feed_sequence` shows the last published number, or open `/cjenik/`.
 
 - Files are named per the regulation, e.g. `webshop_Ilica-150-Zagreb_P-01_104_01.10.2026_07-45.xml`, and stored in `wp-content/uploads/neuralab-anchor-price/`.
-- `/cjenik/` lists the archive; each file is at `/cjenik/{file}.xml`.
+- `/cjenik/` is an HTML page listing the archive; each file is at `/cjenik/{file}.xml`.
 - If a run reports "already being generated" and nothing is running, clear the lock with `wp option delete nap_feed_lock`.
 
 ### Sequence number

@@ -9,14 +9,11 @@ declare( strict_types=1 );
 
 namespace NeuralabAnchorPrice;
 
-use XMLWriter;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Serves, under the configured public path (default /cjenik/):
- * - /cjenik/            archive index (XML with an XSL stylesheet, so browsers show a clickable list)
- * - /cjenik/index.xsl   the stylesheet
+ * - /cjenik/            archive index (HTML list of the published files)
  * - /cjenik/{file}.xml  one published price list
  */
 final class FeedEndpoint {
@@ -67,7 +64,6 @@ final class FeedEndpoint {
 		$regex = '^' . preg_quote( $path, '#' );
 
 		add_rewrite_rule( $regex . '/?$', 'index.php?' . self::QUERY_VAR . '=index', 'top' );
-		add_rewrite_rule( $regex . '/index\.xsl$', 'index.php?' . self::QUERY_VAR . '=xsl', 'top' );
 		add_rewrite_rule( $regex . '/([^/]+\.xml)$', 'index.php?' . self::QUERY_VAR . '=file&' . self::FILE_QUERY_VAR . '=$matches[1]', 'top' );
 
 		if ( get_option( self::REWRITE_OPTION ) !== $path ) {
@@ -117,12 +113,8 @@ final class FeedEndpoint {
 
 		switch ( $route ) {
 			case 'index':
-				$this->send_headers( 'application/xml; charset=UTF-8' );
-				echo $this->render_index(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built with XMLWriter.
-				exit;
-
-			case 'xsl':
-				$this->send_file( NEURALAB_ANCHOR_PRICE_DIR . 'assets/index.xsl', 'text/xsl; charset=UTF-8' );
+				$this->send_headers( 'text/html; charset=UTF-8' );
+				echo $this->render_index(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in the template.
 				exit;
 
 			case 'file':
@@ -145,28 +137,24 @@ final class FeedEndpoint {
 	 * @return string
 	 */
 	private function render_index(): string {
-		$xml = new XMLWriter();
-		$xml->openMemory();
-		$xml->setIndent( true );
-		$xml->startDocument( '1.0', 'UTF-8' );
-		$xml->writePi( 'xml-stylesheet', 'type="text/xsl" href="' . esc_url( self::get_base_url() . 'index.xsl' ) . '"' );
-		$xml->startElement( 'cjenici' );
-		$xml->writeAttribute( 'naslov', (string) Config::get( 'archive_title' ) );
-		$xml->writeAttribute( 'podnaslov', (string) Config::get( 'archive_subtitle' ) );
-		$xml->writeAttribute( 'trgovac', wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) );
+		$files = array();
 
 		foreach ( FeedStorage::list_files() as $file ) {
-			$xml->startElement( 'cjenik' );
-			$xml->writeElement( 'naziv', $file['name'] );
-			$xml->writeElement( 'url', FeedStorage::get_file_url( $file['name'] ) );
-			$xml->writeElement( 'vrijeme', wp_date( 'c', $file['time'] ) );
-			$xml->endElement();
+			$files[] = array(
+				'name' => $file['name'],
+				'url'  => FeedStorage::get_file_url( $file['name'] ),
+				'time' => wp_date( 'Y-m-d H:i', $file['time'] ),
+			);
 		}
 
-		$xml->endElement();
-		$xml->endDocument();
+		ob_start();
+		$title    = (string) Config::get( 'archive_title' );
+		$subtitle = (string) Config::get( 'archive_subtitle' );
+		$store    = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 
-		return $xml->outputMemory();
+		require NEURALAB_ANCHOR_PRICE_DIR . 'templates/archive-index.php';
+
+		return (string) ob_get_clean();
 	}
 
 	/**
