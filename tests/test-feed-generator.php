@@ -450,11 +450,11 @@ class Test_FeedGenerator extends TestCase {
 		file_put_contents( "$dir/recent.xml", '<cjenik/>' );
 
 		$only = ( new FeedGenerator() )->generate( null, 'webshop' );
-		$this->assertSame( 0, $only['orphans_pruned'] );
+		$this->assertSame( 0, $only['idle_pruned'] );
 		$this->assertFileExists( "$dir/old.xml" );
 
 		$run = ( new FeedGenerator() )->generate();
-		$this->assertSame( 1, $run['orphans_pruned'] );
+		$this->assertSame( 1, $run['idle_pruned'] );
 		$this->assertFileDoesNotExist( "$dir/old.xml" );
 		$this->assertFileExists( "$dir/recent.xml" );
 	}
@@ -548,5 +548,63 @@ class Test_FeedGenerator extends TestCase {
 		$property->setValue( $generator, time() - 31 );
 		$method->invoke( $generator );
 		$this->assertGreaterThan( 1000, get_option( FeedGenerator::LOCK_OPTION )['acquired_at'], 'After 30 seconds: refreshed' );
+	}
+
+	/**
+	 * An on-demand source is left out of a full run, listed as skipped, and its items() is never called.
+	 */
+	public function test_full_run_skips_on_demand_source(): void {
+		$called = false;
+		$this->add_source(
+			'before',
+			'upload',
+			function () use ( &$called ) {
+				$called = true;
+
+				return array( array( 'naziv' => 'x' ) );
+			},
+			array( 'on_demand' => true )
+		);
+
+		$run = ( new FeedGenerator() )->generate();
+
+		$this->assertSame( array( 'webshop' ), array_keys( $run['sources'] ) );
+		$this->assertSame( array( 'upload' ), $run['skipped'] );
+		$this->assertFalse( $called );
+		$this->assertSame( array(), FeedStorage::list_files( 'upload' ) );
+		$this->assertSame( 1, FeedStorage::next_sequence( 'upload' ) );
+	}
+
+	/**
+	 * Asking for an on-demand source by key runs it, and only it.
+	 */
+	public function test_on_demand_source_runs_when_asked_for(): void {
+		$this->add_source( 'before', 'upload', array( array( 'naziv' => 'x' ) ), array( 'on_demand' => true ) );
+
+		$run = ( new FeedGenerator() )->generate( null, 'upload' );
+
+		$this->assertSame( array( 'upload' ), array_keys( $run['sources'] ) );
+		$this->assertSame( array(), $run['skipped'] );
+		$this->assertSame( 1, $run['sources']['upload']['rows'] );
+		$this->assertCount( 1, FeedStorage::list_files( 'upload' ) );
+	}
+
+	/**
+	 * Retention still applies to an on-demand source's files when the daily run skips it, but recent files stay.
+	 */
+	public function test_full_run_prunes_skipped_on_demand_files(): void {
+		$this->add_source( 'before', 'upload', array(), array( 'on_demand' => true ) );
+
+		$dir = FeedStorage::get_dir_path( 'upload' );
+		wp_mkdir_p( $dir );
+		file_put_contents( "$dir/old.xml", '<cjenik/>' );
+		touch( "$dir/old.xml", time() - 40 * DAY_IN_SECONDS );
+		file_put_contents( "$dir/recent.xml", '<cjenik/>' );
+
+		$run = ( new FeedGenerator() )->generate();
+
+		$this->assertSame( 1, $run['idle_pruned'] );
+		$this->assertFileDoesNotExist( "$dir/old.xml" );
+		$this->assertFileExists( "$dir/recent.xml" );
 	}
 }

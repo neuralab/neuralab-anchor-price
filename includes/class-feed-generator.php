@@ -78,17 +78,23 @@ final class FeedGenerator {
 	 * Generate and publish today's price lists.
 	 *
 	 * @param callable|null $on_page Called after each batch with the source key and its running row count.
-	 * @param string        $only    Source key to generate alone; '' for all sources.
+	 * @param string        $only    Source key to generate alone; '' for all sources except on-demand ones.
 	 *
-	 * @return array|WP_Error `migrated` (legacy files moved), `orphans_pruned` (old files of sources that
-	 *                        are no longer registered; only when all sources run) and `sources`: per source
-	 *                        key, either an array with `title`, `file`, `url`, `rows`, `missing_anchor`,
-	 *                        `pruned`, or a WP_Error. WP_Error when the run could not start at all.
+	 * @return array|WP_Error `migrated` (legacy files moved), `skipped` (keys of on-demand sources a full run
+	 *                        left out), `idle_pruned` (old files of sources that did not run, whether skipped or
+	 *                        no longer registered; only on a full run) and `sources`: per source key, either an
+	 *                        array with `title`, `file`, `url`, `rows`, `missing_anchor`, `pruned`, or a WP_Error.
+	 *                        WP_Error when the run could not start at all.
 	 */
 	public function generate( ?callable $on_page = null, string $only = '' ) {
 		$sources = Sources::all( true );
+		$skipped = array();
 
-		if ( '' !== $only ) {
+		if ( '' === $only ) {
+			// On-demand sources run only when asked for by key.
+			$skipped = wp_list_pluck( wp_list_filter( $sources, array( 'on_demand' => true ) ), 'key' );
+			$sources = array_values( wp_list_filter( $sources, array( 'on_demand' => false ) ) );
+		} else {
 			$sources = array_values(
 				array_filter(
 					$sources,
@@ -111,9 +117,10 @@ final class FeedGenerator {
 
 		try {
 			$results = array(
-				'migrated'       => FeedStorage::migrate_legacy(),
-				'orphans_pruned' => 0,
-				'sources'        => array(),
+				'migrated'    => FeedStorage::migrate_legacy(),
+				'skipped'     => array_values( $skipped ),
+				'idle_pruned' => 0,
+				'sources'     => array(),
 			);
 
 			foreach ( $sources as $source ) {
@@ -121,7 +128,7 @@ final class FeedGenerator {
 			}
 
 			if ( '' === $only ) {
-				$results['orphans_pruned'] = $this->prune_unregistered( $sources );
+				$results['idle_pruned'] = $this->prune_idle( wp_list_pluck( $sources, 'key' ) );
 			}
 
 			return $results;
@@ -131,19 +138,19 @@ final class FeedGenerator {
 	}
 
 	/**
-	 * Apply retention to the folders of sources that are no longer registered,
-	 * which no run would otherwise visit.
+	 * Apply retention to the folders of sources that did not run: on-demand
+	 * ones left out of this run and ones no longer registered. A run only
+	 * prunes the source it publishes, so these would otherwise keep their files.
 	 *
-	 * @param array $sources Registered sources.
+	 * @param string[] $ran Keys of the sources that ran.
 	 *
 	 * @return int Number of deleted files.
 	 */
-	private function prune_unregistered( array $sources ): int {
-		$registered = wp_list_pluck( $sources, 'key' );
-		$deleted    = 0;
+	private function prune_idle( array $ran ): int {
+		$deleted = 0;
 
 		foreach ( FeedStorage::source_dirs() as $key ) {
-			if ( ! in_array( $key, $registered, true ) ) {
+			if ( ! in_array( $key, $ran, true ) ) {
 				$deleted += FeedStorage::prune( $key );
 			}
 		}

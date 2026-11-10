@@ -28,6 +28,7 @@ defined( 'ABSPATH' ) || exit;
  *         'store_address' => 'Ilica 150 Zagreb', // File name part and adresa_objekta.
  *         'store_code'    => 'PO-01',            // File name part and oznaka_objekta.
  *         'items'         => callable,           // Returns an iterable of rows, array<string, string>.
+ *         'on_demand'     => false,              // Optional. true: skipped by the daily run, generated only when asked for.
  *     )
  */
 final class Sources {
@@ -39,7 +40,7 @@ final class Sources {
 	 * @param bool $report Report dropped entries (action and debug log). Only the price list run
 	 *                     does; page views and lookups stay quiet so a bad entry can't flood the log.
 	 *
-	 * @return array<int, array{key: string, title: string, store_type: string, store_address: string, store_code: string, items: callable|null}>
+	 * @return array<int, array{key: string, title: string, store_type: string, store_address: string, store_code: string, items: callable|null, on_demand: bool}>
 	 */
 	public static function all( bool $report = false ): array {
 		$webshop = self::webshop();
@@ -97,6 +98,7 @@ final class Sources {
 			'store_address' => FeedStorage::get_store_address(),
 			'store_code'    => (string) Config::get( 'store_code' ),
 			'items'         => null,
+			'on_demand'     => false,
 		);
 	}
 
@@ -185,6 +187,7 @@ final class Sources {
 			'store_address' => FeedStorage::get_store_address( isset( $entry['store_address'] ) ? $entry['store_address'] : '' ),
 			'store_code'    => trim( $entry['store_code'] ),
 			'items'         => $entry['items'],
+			'on_demand'     => ! empty( $entry['on_demand'] ),
 		);
 	}
 

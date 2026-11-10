@@ -227,8 +227,12 @@ final class Cli {
 			WP_CLI::log( sprintf( 'Moved %d webshop files into their subfolder.', $result['migrated'] ) );
 		}
 
-		if ( $result['orphans_pruned'] > 0 ) {
-			WP_CLI::log( sprintf( 'Old files deleted from sources that are no longer registered: %d', $result['orphans_pruned'] ) );
+		if ( ! empty( $result['skipped'] ) ) {
+			WP_CLI::log( sprintf( 'Skipped (on demand, generate with --source): %s', implode( ', ', $result['skipped'] ) ) );
+		}
+
+		if ( $result['idle_pruned'] > 0 ) {
+			WP_CLI::log( sprintf( 'Old files deleted from sources that were not generated: %d', $result['idle_pruned'] ) );
 		}
 
 		$failed = 0;

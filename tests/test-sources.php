@@ -185,6 +185,17 @@ class Test_Sources extends TestCase {
 	}
 
 	/**
+	 * on_demand defaults to false and is read as a boolean; the webshop is never on demand.
+	 */
+	public function test_on_demand_flag(): void {
+		$this->add( 'before', array( $this->source( 'a' ), $this->source( 'b', array( 'on_demand' => true ) ) ) );
+
+		$this->assertFalse( Sources::get( 'a' )['on_demand'] );
+		$this->assertTrue( Sources::get( 'b' )['on_demand'] );
+		$this->assertFalse( Sources::get( 'webshop' )['on_demand'] );
+	}
+
+	/**
 	 * A non-array entry is dropped.
 	 */
 	public function test_non_array_entry_is_dropped(): void {

@@ -124,7 +124,7 @@ The webshop is the plugin's own price list. Anything else that must be published
 ```php
 add_filter( 'neuralab_anchor_price_sources_after_webshop', function ( $sources ) {
 	$sources[] = array(
-		'key'           => 'ilica',            // lowercase slug: subfolder name and sequence id
+		'key'           => 'ilica',            // lowercase slug of up to 64 characters: subfolder name and sequence id
 		'title'         => 'Poslovnica Ilica', // table heading on /cjenik/
 		'store_type'    => 'poslovnica',       // file name part 1 and root attribute oblik_objekta
 		'store_address' => 'Ilica 150 Zagreb', // part 2 and adresa_objekta; empty = site domain
@@ -145,6 +145,7 @@ add_filter( 'neuralab_anchor_price_sources_after_webshop', function ( $sources )
 ```
 
 - **Rows** have the same shape as the webshop's: an array keyed by XML element name, with the same elements as `feed_fields` in `config.php`. Values are cast to strings, `null` becomes empty. Every row must have the same columns as the first one (the order doesn't matter), and two column names can't become the same XML element (`a b` and `a_b` both become `a_b`). `items` can return an array or be a generator; rows are written in batches of `batch_size`.
+- **On demand:** add `'on_demand' => true` to keep a source out of the daily `feed generate`, for example one fed by an upload. It then runs only when asked for by key, with `wp neuralab-anchor-price feed generate --source=<key>` or `( new \NeuralabAnchorPrice\FeedGenerator() )->generate( null, '<key>' )` from PHP, which returns the result or a `WP_Error` the caller can show. The plugin doesn't know what triggers it or where its input comes from: whatever calls `generate()` can set the input first (for example a path the `items` callable reads), as both run in the same request. The source's table still shows, and old files are still deleted after `retention_days` by the daily run.
 - **Root attributes** `oblik_objekta`, `adresa_objekta`, `oznaka_objekta` come from the source. `broj_pohrane` (sequence) and `vrijeme` are set by the plugin.
 - **`items` runs only in `feed generate`**, never when `/cjenik/` is viewed. Run `feed generate` once after adding a source; until then its table shows "Još nema objavljenih cjenika.".
 - **A source is dropped** (and reported by `feed generate` with the `neuralab_anchor_price_source_rejected` action, plus the debug log when `WP_DEBUG_LOG` is on; page views don't report) if it is not an array, lacks `key`, `title`, `store_type`, `store_code` or a callable `items`, has a key that isn't a lowercase slug of at most 64 characters, repeats a key, uses `webshop` as key, or would produce the same file name parts as another source or the webshop.
