@@ -277,6 +277,8 @@ Pushing a version tag builds the installable zip and publishes it as a GitHub re
    ```
    The tag message becomes the top of the release notes, followed by the generated list of commits.
 
+A tag with a suffix, such as `v0.3.0-rc1` (with `Version: 0.3.0-rc1` in the header), is published as a pre-release and doesn't become the latest release.
+
 The workflow (`.github/workflows/release.yml`) fails if the tag doesn't match the `Version:` header. Files marked `export-ignore` in `.gitattributes` (tests, Composer, lint/test config, Git files) are left out of the zip.
 
 ## Development

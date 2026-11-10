@@ -3,7 +3,8 @@ name: Release
 # Pushing a tag like v0.2.0 builds an installable plugin zip and attaches it
 # to a GitHub release, described by the annotated tag's message plus the
 # generated change list. Development files are left out via .gitattributes
-# (export-ignore).
+# (export-ignore). A tag with a suffix, like v0.3.0-rc1, is published as a
+# pre-release so it never becomes the latest release.
 
 on:
   push:
@@ -44,7 +45,12 @@ jobs:
           git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           NOTES=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")
 
-          gh release create "$GITHUB_REF_NAME" \
+          PRERELEASE=""
+          case "$GITHUB_REF_NAME" in
+            *-*) PRERELEASE="--prerelease" ;;
+          esac
+
+          gh release create "$GITHUB_REF_NAME" $PRERELEASE \
             "neuralab-anchor-price-${GITHUB_REF_NAME#v}.zip" \
             --title "$GITHUB_REF_NAME" \
             --notes "$NOTES" \
