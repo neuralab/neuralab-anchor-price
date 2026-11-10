@@ -34,13 +34,17 @@ class Test_FeedGenerator extends TestCase {
 			add_filter( 'neuralab_anchor_price_feed_fields', $add_id, 10, 2 );
 		}
 
-		$result = ( new FeedGenerator() )->generate();
+		$run = ( new FeedGenerator() )->generate();
 
 		remove_filter( 'neuralab_anchor_price_feed_fields', $add_id, 10 );
 
-		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : 'generate() failed' );
+		$this->assertIsArray( $run, is_wp_error( $run ) ? $run->get_error_message() : 'generate() failed' );
 
-		$xml = simplexml_load_file( FeedStorage::get_dir_path() . '/' . $result['file'] );
+		$result = $run['sources']['webshop'];
+
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : 'webshop failed' );
+
+		$xml = simplexml_load_file( FeedStorage::get_dir_path( 'webshop' ) . '/' . $result['file'] );
 		$this->assertInstanceOf( SimpleXMLElement::class, $xml, 'Feed must be well-formed XML' );
 
 		return array( $result, $xml );
@@ -168,8 +172,8 @@ class Test_FeedGenerator extends TestCase {
 		list( $result ) = $this->generate();
 
 		$this->assertStringContainsString( '_' . str_pad( (string) $sequence, 3, '0', STR_PAD_LEFT ) . '_', $result['file'] );
-		$this->assertFileExists( FeedStorage::get_dir_path() . '/' . $result['file'] );
-		$this->assertSame( array(), glob( FeedStorage::get_dir_path() . '/*.tmp' ) );
+		$this->assertFileExists( FeedStorage::get_dir_path( 'webshop' ) . '/' . $result['file'] );
+		$this->assertSame( array(), glob( FeedStorage::get_dir_path( 'webshop' ) . '/*.tmp' ) );
 		$this->assertSame( $sequence + 1, FeedStorage::next_sequence() );
 		$this->assertFalse( get_option( FeedGenerator::LOCK_OPTION ), 'Lock must be released' );
 	}
@@ -234,8 +238,204 @@ class Test_FeedGenerator extends TestCase {
 
 		chmod( $dir, 0755 );
 
-		$this->assertWPError( $result );
+		$this->assertWPError( $result['sources']['webshop'] );
 		$this->assertSame( $sequence, FeedStorage::next_sequence() );
 		$this->assertFalse( get_option( FeedGenerator::LOCK_OPTION ), 'Lock must be released after a failure' );
+	}
+
+	/**
+	 * Add a source through a hook.
+	 *
+	 * @param string $hook   before or after.
+	 * @param string $key    Source key.
+	 * @param mixed  $items  Value or callable for `items`.
+	 * @param array  $fields Other fields to override.
+	 */
+	private function add_source( string $hook, string $key, $items, array $fields = array() ): void {
+		add_filter(
+			'neuralab_anchor_price_sources_' . $hook . '_webshop',
+			function ( $sources ) use ( $key, $items, $fields ) {
+				$sources[] = array_merge(
+					array(
+						'key'           => $key,
+						'title'         => 'Title ' . $key,
+						'store_type'    => 'poslovnica',
+						'store_address' => 'Ilica 150 Zagreb',
+						'store_code'    => strtoupper( $key ),
+						'items'         => is_callable( $items ) ? $items : function () use ( $items ) {
+							return $items;
+						},
+					),
+					$fields
+				);
+
+				return $sources;
+			}
+		);
+	}
+
+	/**
+	 * A hooked source is written to its own subfolder with its own attributes and rows.
+	 */
+	public function test_hooked_source_is_published(): void {
+		$this->add_source(
+			'before',
+			'ilica',
+			array(
+				array(
+					'naziv'               => 'Šišanje',
+					'maloprodajna_cijena' => '15.00',
+					'sidrena_cijena'      => null,
+				),
+				array(
+					'naziv'               => 'Brijanje & njega',
+					'maloprodajna_cijena' => 8,
+					'sidrena_cijena'      => '7.50',
+				),
+			)
+		);
+
+		$run    = ( new FeedGenerator() )->generate();
+		$result = $run['sources']['ilica'];
+
+		$this->assertIsArray( $result );
+		$this->assertSame( 'Title ilica', $result['title'] );
+		$this->assertSame( 2, $result['rows'] );
+		$this->assertStringStartsWith( 'poslovnica_Ilica-150-Zagreb_ILICA_001_', $result['file'] );
+
+		$xml = simplexml_load_file( FeedStorage::get_dir_path( 'ilica' ) . '/' . $result['file'] );
+
+		$this->assertSame( 'poslovnica', (string) $xml['oblik_objekta'] );
+		$this->assertSame( 'Ilica 150 Zagreb', (string) $xml['adresa_objekta'] );
+		$this->assertSame( 'ILICA', (string) $xml['oznaka_objekta'] );
+		$this->assertSame( '1', (string) $xml['broj_pohrane'] );
+		$this->assertSame( 'Šišanje', (string) $xml->proizvod[0]->naziv );
+		$this->assertSame( '', (string) $xml->proizvod[0]->sidrena_cijena );
+		$this->assertSame( 'Brijanje & njega', (string) $xml->proizvod[1]->naziv );
+		$this->assertSame( '8', (string) $xml->proizvod[1]->maloprodajna_cijena );
+		$this->assertSame( 2, FeedStorage::next_sequence( 'ilica' ) );
+	}
+
+	/**
+	 * Results come in display order; every source gets a file.
+	 */
+	public function test_all_sources_in_order(): void {
+		$this->add_source( 'after', 'c', array() );
+		$this->add_source( 'before', 'a', array() );
+
+		$run = ( new FeedGenerator() )->generate();
+
+		$this->assertSame( array( 'a', 'webshop', 'c' ), array_keys( $run['sources'] ) );
+
+		foreach ( array( 'a', 'webshop', 'c' ) as $key ) {
+			$this->assertCount( 1, FeedStorage::list_files( $key ), $key );
+		}
+	}
+
+	/**
+	 * Rows from a generator are written in batches and all arrive.
+	 */
+	public function test_hooked_source_batches(): void {
+		$this->set_config( array( 'batch_size' => 2 ) );
+		$this->add_source(
+			'after',
+			'gen',
+			function () {
+				for ( $i = 0; $i < 5; $i++ ) {
+					yield array( 'naziv' => 'Row ' . $i );
+				}
+			}
+		);
+
+		$pages = array();
+		$run   = ( new FeedGenerator() )->generate(
+			function ( $key, $rows ) use ( &$pages ) {
+				if ( 'gen' === $key ) {
+					$pages[] = $rows;
+				}
+			}
+		);
+
+		$this->assertSame( 5, $run['sources']['gen']['rows'] );
+		$this->assertSame( array( 2, 4, 5 ), $pages );
+	}
+
+	/**
+	 * A failing source returns an error, leaves no file or .tmp, keeps its
+	 * sequence, and the other sources are still published.
+	 *
+	 * @dataProvider failing_items_provider
+	 *
+	 * @param mixed $items Value or callable for `items`.
+	 */
+	public function test_failing_source_does_not_stop_others( $items ): void {
+		$this->add_source( 'before', 'bad', $items );
+		$this->add_source( 'after', 'good', array( array( 'naziv' => 'x' ) ) );
+
+		$run = ( new FeedGenerator() )->generate();
+
+		$this->assertWPError( $run['sources']['bad'] );
+		$this->assertIsArray( $run['sources']['webshop'] );
+		$this->assertIsArray( $run['sources']['good'] );
+		$this->assertSame( array(), glob( FeedStorage::get_dir_path( 'bad' ) . '/*' . '.{xml,tmp}', GLOB_BRACE ) );
+		$this->assertSame( 1, FeedStorage::next_sequence( 'bad' ) );
+		$this->assertFalse( get_option( FeedGenerator::LOCK_OPTION ), 'Lock must be released' );
+	}
+
+	/**
+	 * Cases for test_failing_source_does_not_stop_others.
+	 *
+	 * @return array
+	 */
+	public function failing_items_provider(): array {
+		return array(
+			'throws'           => array(
+				function () {
+					throw new \RuntimeException( 'POS offline' );
+				},
+			),
+			'throws midway'    => array(
+				function () {
+					yield array( 'naziv' => 'ok' );
+					throw new \RuntimeException( 'connection lost' );
+				},
+			),
+			'not iterable'     => array( 'not a list' ),
+			'row not an array' => array( array( array( 'naziv' => 'ok' ), 'oops' ) ),
+			'nested value'     => array( array( array( 'naziv' => array( 'x' ) ) ) ),
+		);
+	}
+
+	/**
+	 * --source runs only that source; an unknown key fails before taking the lock.
+	 */
+	public function test_only_one_source(): void {
+		$this->add_source( 'before', 'a', array() );
+
+		$run = ( new FeedGenerator() )->generate( null, 'a' );
+
+		$this->assertSame( array( 'a' ), array_keys( $run['sources'] ) );
+		$this->assertSame( array(), FeedStorage::list_files( 'webshop' ) );
+
+		$unknown = ( new FeedGenerator() )->generate( null, 'nope' );
+
+		$this->assertWPError( $unknown );
+		$this->assertSame( 'unknown_source', $unknown->get_error_code() );
+		$this->assertFalse( get_option( FeedGenerator::LOCK_OPTION ) );
+	}
+
+	/**
+	 * A run moves the webshop's old root files into its subfolder.
+	 */
+	public function test_run_migrates_legacy_files(): void {
+		$root = FeedStorage::get_dir_path();
+		wp_mkdir_p( $root );
+		file_put_contents( $root . '/legacy.xml', '<cjenik/>' );
+
+		$run = ( new FeedGenerator() )->generate();
+
+		$this->assertSame( 1, $run['migrated'] );
+		$this->assertFileExists( FeedStorage::get_dir_path( 'webshop' ) . '/legacy.xml' );
+		$this->assertCount( 2, FeedStorage::list_files( 'webshop' ) );
 	}
 }

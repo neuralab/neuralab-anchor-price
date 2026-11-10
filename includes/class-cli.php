@@ -26,7 +26,17 @@ final class Cli {
 		WP_CLI::add_command(
 			'neuralab-anchor-price feed generate',
 			array( $cli, 'feed_generate' ),
-			array( 'shortdesc' => 'Generate and publish today\'s XML price list.' )
+			array(
+				'shortdesc' => 'Generate and publish today\'s XML price lists.',
+				'synopsis'  => array(
+					array(
+						'type'        => 'assoc',
+						'name'        => 'source',
+						'description' => 'Generate only this source (its key, e.g. webshop). Default: all sources.',
+						'optional'    => true,
+					),
+				),
+			)
 		);
 
 		$selectors = array(
@@ -186,36 +196,62 @@ final class Cli {
 	}
 
 	/**
-	 * Generate and publish today's XML price list.
+	 * Generate and publish today's XML price lists, one per source.
 	 *
 	 * Read-only against products. Meant to run once a day from the server
-	 * crontab, before 08:00 local time.
+	 * crontab, before 08:00 local time. A failed source keeps its previous
+	 * file and does not stop the others; the command then exits with an error.
 	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp neuralab-anchor-price feed generate
+	 *     wp neuralab-anchor-price feed generate --source=webshop
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Associative arguments.
 	 */
-	public function feed_generate(): void {
+	public function feed_generate( array $args, array $assoc_args ): void {
+		$only   = isset( $assoc_args['source'] ) ? (string) $assoc_args['source'] : '';
 		$result = ( new FeedGenerator() )->generate(
-			function ( $rows ) {
-				WP_CLI::debug( sprintf( '%d rows written', $rows ), 'neuralab-anchor-price' );
-			}
+			function ( $source, $rows ) {
+				WP_CLI::debug( sprintf( '%s: %d rows written', $source, $rows ), 'neuralab-anchor-price' );
+			},
+			$only
 		);
 
 		if ( is_wp_error( $result ) ) {
 			WP_CLI::error( $result->get_error_message() );
 		}
 
-		WP_CLI::log( sprintf( 'File: %s', $result['file'] ) );
-		WP_CLI::log( sprintf( 'URL: %s', $result['url'] ) );
-		WP_CLI::log( sprintf( 'Rows: %d', $result['rows'] ) );
-		WP_CLI::log( sprintf( 'Old files deleted: %d', $result['pruned'] ) );
-
-		if ( $result['missing_anchor'] > 0 ) {
-			WP_CLI::warning( sprintf( '%d rows have no anchor price.', $result['missing_anchor'] ) );
+		if ( $result['migrated'] > 0 ) {
+			WP_CLI::log( sprintf( 'Moved %d webshop files into their subfolder.', $result['migrated'] ) );
 		}
 
-		WP_CLI::success( 'Price list published.' );
+		$failed = 0;
+
+		foreach ( $result['sources'] as $key => $source ) {
+			if ( is_wp_error( $source ) ) {
+				++$failed;
+				WP_CLI::warning( sprintf( '%s: %s', $key, $source->get_error_message() ) );
+				continue;
+			}
+
+			WP_CLI::log( sprintf( '%s (%s)', $source['title'], $key ) );
+			WP_CLI::log( sprintf( '  File: %s', $source['file'] ) );
+			WP_CLI::log( sprintf( '  URL: %s', $source['url'] ) );
+			WP_CLI::log( sprintf( '  Rows: %d', $source['rows'] ) );
+			WP_CLI::log( sprintf( '  Old files deleted: %d', $source['pruned'] ) );
+
+			if ( $source['missing_anchor'] > 0 ) {
+				WP_CLI::warning( sprintf( '%s: %d rows have no anchor price.', $key, $source['missing_anchor'] ) );
+			}
+		}
+
+		if ( $failed > 0 ) {
+			WP_CLI::error( sprintf( '%d of %d price lists failed.', $failed, count( $result['sources'] ) ) );
+		}
+
+		WP_CLI::success( sprintf( '%d price lists published.', count( $result['sources'] ) ) );
 	}
 
 	/**
