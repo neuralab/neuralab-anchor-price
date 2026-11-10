@@ -42,6 +42,7 @@ require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-price-display.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-shortcode.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-product-data-provider.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-feed-fields.php';
+require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-sources.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-feed-storage.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-feed-file-writer.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-xml-file-writer.php';

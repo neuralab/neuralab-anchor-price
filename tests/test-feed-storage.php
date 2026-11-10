@@ -169,4 +169,98 @@ class Test_FeedStorage extends TestCase {
 
 		$this->assertSame( 0, FeedStorage::prune() );
 	}
+
+	/**
+	 * A source's file name uses its own parameters, not the webshop's.
+	 */
+	public function test_filename_uses_source_parameters(): void {
+		$source = array(
+			'store_type'    => 'usluge',
+			'store_address' => 'Ilica 150 Zagreb',
+			'store_code'    => 'U-02',
+		);
+
+		$this->assertSame(
+			'usluge_Ilica-150-Zagreb_U-02_003_01.10.2026_07-45.xml',
+			FeedStorage::build_filename( 3, $this->zagreb( '2026-10-01 07:45' ), $source )
+		);
+	}
+
+	/**
+	 * Each source counts its own file numbers; the webshop keeps its option.
+	 */
+	public function test_sequence_is_per_source(): void {
+		FeedStorage::commit_sequence( 5 );
+		FeedStorage::commit_sequence( 2, 'ilica' );
+
+		$this->assertSame( 6, FeedStorage::next_sequence() );
+		$this->assertSame( 3, FeedStorage::next_sequence( 'ilica' ) );
+		$this->assertSame( 1, FeedStorage::next_sequence( 'other' ) );
+		$this->assertSame( 5, (int) get_option( 'nap_feed_sequence' ) );
+	}
+
+	/**
+	 * Files are listed per source subfolder; the webshop also sees unmigrated root files.
+	 */
+	public function test_list_files_per_source_with_legacy_root(): void {
+		$root = FeedStorage::get_dir_path();
+		wp_mkdir_p( $root );
+		wp_mkdir_p( FeedStorage::get_dir_path( 'webshop' ) );
+		wp_mkdir_p( FeedStorage::get_dir_path( 'ilica' ) );
+
+		file_put_contents( $root . '/legacy.xml', '<cjenik/>' );
+		file_put_contents( FeedStorage::get_dir_path( 'webshop' ) . '/web.xml', '<cjenik/>' );
+		file_put_contents( FeedStorage::get_dir_path( 'ilica' ) . '/shop.xml', '<cjenik/>' );
+
+		$this->assertEqualsCanonicalizing( array( 'legacy.xml', 'web.xml' ), wp_list_pluck( FeedStorage::list_files(), 'name' ) );
+		$this->assertSame( array( 'shop.xml' ), wp_list_pluck( FeedStorage::list_files( 'ilica' ), 'name' ) );
+		$this->assertSame( array(), FeedStorage::list_files( 'none' ) );
+	}
+
+	/**
+	 * Migration moves root files into the webshop folder and keeps their modified time.
+	 */
+	public function test_migrate_legacy_moves_root_files(): void {
+		$root = FeedStorage::get_dir_path();
+		wp_mkdir_p( $root );
+		file_put_contents( $root . '/old.xml', '<cjenik/>' );
+		touch( $root . '/old.xml', time() - 10 * DAY_IN_SECONDS );
+		$mtime = filemtime( $root . '/old.xml' );
+
+		$this->assertSame( 1, FeedStorage::migrate_legacy() );
+		$this->assertFileDoesNotExist( $root . '/old.xml' );
+		$this->assertFileExists( FeedStorage::get_dir_path( 'webshop' ) . '/old.xml' );
+		$this->assertSame( $mtime, filemtime( FeedStorage::get_dir_path( 'webshop' ) . '/old.xml' ) );
+		$this->assertSame( 0, FeedStorage::migrate_legacy(), 'Second run has nothing to move' );
+	}
+
+	/**
+	 * resolve() finds files in any subfolder, even of an unregistered source.
+	 */
+	public function test_resolve_searches_subfolders(): void {
+		$dir = FeedStorage::get_dir_path( 'gone' );
+		wp_mkdir_p( $dir );
+		file_put_contents( $dir . '/archived.xml', '<cjenik/>' );
+
+		$this->assertSame( $dir . '/archived.xml', FeedStorage::resolve( 'archived.xml' ) );
+		$this->assertNull( FeedStorage::resolve( 'gone/archived.xml' . '/..' ) );
+	}
+
+	/**
+	 * Pruning only touches the given source.
+	 */
+	public function test_prune_is_per_source(): void {
+		$old = time() - 40 * DAY_IN_SECONDS;
+
+		foreach ( array( 'webshop', 'ilica' ) as $key ) {
+			wp_mkdir_p( FeedStorage::get_dir_path( $key ) );
+			$file = FeedStorage::get_dir_path( $key ) . '/old.xml';
+			file_put_contents( $file, '<cjenik/>' );
+			touch( $file, $old );
+		}
+
+		$this->assertSame( 1, FeedStorage::prune( 'ilica' ) );
+		$this->assertSame( array(), FeedStorage::list_files( 'ilica' ) );
+		$this->assertCount( 1, FeedStorage::list_files() );
+	}
 }

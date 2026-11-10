@@ -200,8 +200,21 @@ abstract class TestCase extends WP_UnitTestCase {
 			return;
 		}
 
+		$this->delete_tree( $dir );
+	}
+
+	/**
+	 * Delete a directory and everything in it.
+	 *
+	 * @param string $dir Absolute path.
+	 */
+	private function delete_tree( string $dir ): void {
 		foreach ( glob( trailingslashit( $dir ) . '{,.}*', GLOB_BRACE ) as $file ) {
-			if ( is_file( $file ) ) {
+			if ( is_dir( $file ) ) {
+				if ( ! in_array( basename( $file ), array( '.', '..' ), true ) ) {
+					$this->delete_tree( $file );
+				}
+			} else {
 				chmod( $file, 0644 );
 				unlink( $file );
 			}
