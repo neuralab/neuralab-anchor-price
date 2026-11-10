@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Serves, under the configured public path (default /cjenik/):
- * - /cjenik/            archive index (HTML list of the published files)
+ * - /cjenik/            archive index (HTML, one table of published files per source)
  * - /cjenik/{file}.xml  one published price list
  */
 final class FeedEndpoint {
@@ -142,18 +142,28 @@ final class FeedEndpoint {
 	}
 
 	/**
-	 * Build the archive index.
+	 * Build the archive index: one table per source.
 	 *
 	 * @return string
 	 */
 	private function render_index(): string {
-		$files = array();
+		$sources = array();
 
-		foreach ( FeedStorage::list_files() as $file ) {
-			$files[] = array(
-				'name' => $file['name'],
-				'url'  => FeedStorage::get_file_url( $file['name'] ),
-				'time' => wp_date( 'Y-m-d H:i', $file['time'] ),
+		foreach ( Sources::all() as $source ) {
+			$files = array();
+
+			foreach ( FeedStorage::list_files( $source['key'] ) as $file ) {
+				$files[] = array(
+					'name' => $file['name'],
+					'url'  => FeedStorage::get_file_url( $file['name'] ),
+					'time' => wp_date( 'Y-m-d H:i', $file['time'] ),
+				);
+			}
+
+			$sources[] = array(
+				'key'   => $source['key'],
+				'title' => $source['title'],
+				'files' => $files,
 			);
 		}
 

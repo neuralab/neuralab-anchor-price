@@ -7,7 +7,8 @@
  * @var string $title    Page heading.
  * @var string $subtitle Line under the heading, '' for none.
  * @var string $store    Store name.
- * @var array  $files    Rows with `name`, `url` and `time` (formatted).
+ * @var array  $sources  One entry per source, in display order: `key`, `title` and `files`
+ *                       (rows with `name`, `url` and `time`, formatted).
  */
 
 declare( strict_types=1 );
@@ -37,18 +38,26 @@ defined( 'ABSPATH' ) || exit;
 		<?php if ( '' !== $subtitle ) : ?>
 			<p><?php echo esc_html( $subtitle ); ?></p>
 		<?php endif; ?>
-		<table>
-			<thead>
-				<tr><th>Datoteka</th><th>Objavljeno</th></tr>
-			</thead>
-			<tbody>
-				<?php foreach ( $files as $file ) : ?>
-					<tr>
-						<td><a href="<?php echo esc_url( $file['url'] ); ?>"><?php echo esc_html( $file['name'] ); ?></a></td>
-						<td><?php echo esc_html( $file['time'] ); ?></td>
-					</tr>
-				<?php endforeach; ?>
-			</tbody>
-		</table>
+		<?php foreach ( $sources as $source ) : ?>
+			<section data-source="<?php echo esc_attr( $source['key'] ); ?>">
+				<h2 id="nap-source-<?php echo esc_attr( $source['key'] ); ?>"><?php echo esc_html( $source['title'] ); ?></h2>
+				<table aria-labelledby="nap-source-<?php echo esc_attr( $source['key'] ); ?>">
+					<thead>
+						<tr><th>Datoteka</th><th>Objavljeno</th></tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $source['files'] as $file ) : ?>
+							<tr>
+								<td><a href="<?php echo esc_url( $file['url'] ); ?>"><?php echo esc_html( $file['name'] ); ?></a></td>
+								<td><?php echo esc_html( $file['time'] ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+						<?php if ( empty( $source['files'] ) ) : ?>
+							<tr><td colspan="2">Još nema objavljenih cjenika.</td></tr>
+						<?php endif; ?>
+					</tbody>
+				</table>
+			</section>
+		<?php endforeach; ?>
 	</body>
 </html>
