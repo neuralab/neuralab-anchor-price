@@ -3,7 +3,7 @@
 WooCommerce plugin for the Croatian anchor price rules (NN 101/26, from 2026-10-01):
 
 - shows the anchor price next to the product price: `Cijena na 10. 9. 2026.: 15,00 €`,
-- publishes a daily XML price list with a 30-day public archive at `/cjenik/`.
+- publishes a daily XML price list with a 30-day public archive at `/cjenik/`. The webshop is one price list; other code can add more (stores, services) with [two hooks](#additional-price-lists).
 
 Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCommerce blocks are not supported yet: use the classic `[woocommerce_cart]` and `[woocommerce_checkout]` shortcodes on the Cart and Checkout pages.
 
@@ -33,7 +33,7 @@ Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCo
 6. Add the crontab entry (see [Daily price list](#daily-price-list)).
 7. Link `/cjenik/` from the site (menu, footer or legal page).
 
-**Updating:** install the latest release the same way. WordPress asks to replace the installed version, or add `--force` to `wp plugin install`. Settings live in the theme, so nothing in the plugin folder needs keeping.
+**Updating:** install the latest release the same way. WordPress asks to replace the installed version, or add `--force` to `wp plugin install`. Settings live in the theme, so nothing in the plugin folder needs keeping. Since the version that added price list sources, the webshop's files are stored in a `webshop/` subfolder. When updating from an older version, the first `feed generate` moves the existing files there; their URLs don't change.
 
 ## Anchor prices
 
@@ -84,7 +84,10 @@ Names are not cleared when a sale ends. Clear them when the promotion is over, o
 
 ```sh
 wp --url=https://example.com neuralab-anchor-price feed generate
+wp --url=https://example.com neuralab-anchor-price feed generate --source=webshop   # one source only
 ```
+
+It publishes one file for each price list source: the webshop and any [additional ones](#additional-price-lists). A source that fails keeps its previous file and doesn't stop the others; the command then prints a warning for it and exits with an error, so cron still reports it.
 
 Always pass `--url`, otherwise the store address in the file name and the archive links can come out as `localhost`.
 
@@ -98,13 +101,13 @@ Run it daily from the site user's crontab (`crontab -e`, not root's), before 08:
 - **`wp` path:** cron has a minimal `PATH`; use the full path from `which wp`.
 - **Check it ran** the next morning: `wp --url=https://example.com option get nap_feed_sequence` shows the last published number, or open `/cjenik/`.
 
-- Files are named per the regulation, e.g. `webshop_Ilica-150-Zagreb_P-01_104_01.10.2026_07-45.xml`, and stored in `wp-content/uploads/neuralab-anchor-price/`.
-- `/cjenik/` is an HTML page listing the archive; each file is at `/cjenik/{file}.xml`.
+- Files are named per the regulation, e.g. `webshop_Ilica-150-Zagreb_P-01_104_01.10.2026_07-45.xml`, and stored in `wp-content/uploads/neuralab-anchor-price/{source}/` (`webshop/` for the webshop).
+- `/cjenik/` is an HTML page with one titled table of archived files per source; each file is at `/cjenik/{file}.xml`, whatever its source.
 - If a run reports "already being generated" and nothing is running, clear the lock with `wp option delete nap_feed_lock`.
 
 ### Sequence number
 
-The sequence number (`104` above) is stored in the `nap_feed_sequence` option: the number of the last published file. Each run uses the next number and saves it only once the file is published, so failed runs leave no gaps. It never resets, and deleted or pruned files don't free their numbers.
+The sequence number (`104` above) is stored in the `nap_feed_sequence` option: the number of the last published file. Additional sources count separately, in `nap_feed_sequence_{key}`. Each run uses the next number and saves it only once the file is published, so failed runs leave no gaps. It never resets, and deleted or pruned files don't free their numbers.
 
 ```sh
 wp option get nap_feed_sequence          # last published number
@@ -114,6 +117,41 @@ wp option update nap_feed_sequence 57    # continue from 57; the next file gets 
 - **Copying a database onto production** (e.g. staging → production) brings the other environment's counter with it and can repeat numbers already published. Note the production value before and set it back after.
 - **Test runs on production** publish real files and use up numbers. Test on staging.
 
+## Additional price lists
+
+The webshop is the plugin's own price list. Anything else that must be published (a physical store, a service price list) is added as a **source** by hooking one of two filters. Sources from `neuralab_anchor_price_sources_before_webshop` are listed above the webshop on `/cjenik/`, those from `neuralab_anchor_price_sources_after_webshop` below it. Each source gets its own titled table, its own subfolder, its own sequence numbers and the same file name pattern, with its own parameters. The plugin only defines the shape of the data; where the rows come from is up to the code that hooks in.
+
+```php
+add_filter( 'neuralab_anchor_price_sources_after_webshop', function ( $sources ) {
+	$sources[] = array(
+		'key'           => 'ilica',            // lowercase slug: subfolder name and sequence id
+		'title'         => 'Poslovnica Ilica', // table heading on /cjenik/
+		'store_type'    => 'poslovnica',       // file name part 1 and root attribute oblik_objekta
+		'store_address' => 'Ilica 150 Zagreb', // part 2 and adresa_objekta; empty = site domain
+		'store_code'    => 'PO-01',            // part 3 and oznaka_objekta
+		'items'         => function () {
+			// Return or yield rows. A row is one product: XML element name => value.
+			yield array(
+				'sifra'               => 'A-100',
+				'naziv'               => 'Majica',
+				'maloprodajna_cijena' => '19.99',
+				'sidrena_cijena'      => '24.99',
+			);
+		},
+	);
+
+	return $sources;
+} );
+```
+
+- **Rows** have the same shape as the webshop's: an array keyed by XML element name, with the same elements as `feed_fields` in `config.php`. Values are cast to strings, `null` becomes empty. `items` can return an array or be a generator; rows are written in batches of `batch_size`.
+- **Root attributes** `oblik_objekta`, `adresa_objekta`, `oznaka_objekta` come from the source. `broj_pohrane` (sequence) and `vrijeme` are set by the plugin.
+- **`items` runs only in `feed generate`**, never when `/cjenik/` is viewed. Run `feed generate` once after adding a source; until then its table shows "Još nema objavljenih cjenika.".
+- **A source is dropped** (and reported with the `neuralab_anchor_price_source_rejected` action, plus the debug log when `WP_DEBUG_LOG` is on) if it is not an array, lacks `key`, `title`, `store_type`, `store_code` or a callable `items`, has a key that isn't a lowercase slug, repeats a key, uses `webshop` as key, or would produce the same file name parts as another source or the webshop.
+- **If `items` throws** or returns something that isn't rows, that source is skipped for the run (no partial file, no sequence number used) and the other sources are published.
+- **Archive:** old files stay reachable at `/cjenik/{file}.xml` after a source is removed, until pruned by `retention_days`, but the source's table no longer shows.
+- **On/off:** the `neuralab_anchor_price_enabled` filter with the `feed` context covers all sources.
+
 ## Overriding
 
 Don't edit the plugin files. Override settings in the theme's `functions.php` with the `neuralab_anchor_price_config` filter; overrides apply on the site and in WP-CLI runs.
@@ -122,9 +160,10 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 
 | Key | Default | |
 |---|---|---|
-| `store_type` | `webshop` | File name part 1 |
+| `store_type` | `webshop` | File name part 1 (webshop; [additional sources](#additional-price-lists) set their own) |
 | `store_address` | site domain | File name part 2 |
 | `store_code` | `WS-01` | File name part 3 |
+| `webshop_title` | `Webshop` | Heading of the webshop's table on `/cjenik/` |
 | `default_anchor_date` | `2026-09-10` | Used when a product has no anchor date |
 | `public_path` | `cjenik` | Archive URL path |
 | `archive_title` | `Cjenik` | Archive page heading, shown as "{title} - {site name}" |
