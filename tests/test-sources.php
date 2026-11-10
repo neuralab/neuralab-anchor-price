@@ -124,7 +124,7 @@ class Test_Sources extends TestCase {
 
 		$this->add( 'before', array( $entry, $this->source( 'good' ) ) );
 
-		$this->assertSame( array( 'good', 'webshop' ), $this->keys() );
+		$this->assertSame( array( 'good', 'webshop' ), wp_list_pluck( Sources::all( true ), 'key' ) );
 		$this->assertCount( 1, $reasons );
 	}
 
@@ -151,6 +151,37 @@ class Test_Sources extends TestCase {
 				),
 			),
 		);
+	}
+
+	/**
+	 * Dropped entries are reported only when asked to (the price list run), not on page views.
+	 */
+	public function test_rejections_are_reported_only_on_request(): void {
+		$reported = 0;
+		add_action(
+			'neuralab_anchor_price_source_rejected',
+			function () use ( &$reported ) {
+				++$reported;
+			}
+		);
+
+		$this->add( 'before', array( $this->source( 'bad', array( 'title' => '' ) ) ) );
+
+		Sources::all();
+		Sources::get( 'bad' );
+		$this->assertSame( 0, $reported );
+
+		Sources::all( true );
+		$this->assertSame( 1, $reported );
+	}
+
+	/**
+	 * Keys are limited to 64 characters: the sequence option name has a hard limit.
+	 */
+	public function test_key_length_is_limited(): void {
+		$this->add( 'before', array( $this->source( str_repeat( 'a', 64 ) ), $this->source( str_repeat( 'b', 65 ) ) ) );
+
+		$this->assertSame( array( str_repeat( 'a', 64 ), 'webshop' ), $this->keys() );
 	}
 
 	/**

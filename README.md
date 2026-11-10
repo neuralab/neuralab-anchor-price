@@ -144,12 +144,13 @@ add_filter( 'neuralab_anchor_price_sources_after_webshop', function ( $sources )
 } );
 ```
 
-- **Rows** have the same shape as the webshop's: an array keyed by XML element name, with the same elements as `feed_fields` in `config.php`. Values are cast to strings, `null` becomes empty. `items` can return an array or be a generator; rows are written in batches of `batch_size`.
+- **Rows** have the same shape as the webshop's: an array keyed by XML element name, with the same elements as `feed_fields` in `config.php`. Values are cast to strings, `null` becomes empty. Every row must have the same columns as the first one (the order doesn't matter), and two column names can't become the same XML element (`a b` and `a_b` both become `a_b`). `items` can return an array or be a generator; rows are written in batches of `batch_size`.
 - **Root attributes** `oblik_objekta`, `adresa_objekta`, `oznaka_objekta` come from the source. `broj_pohrane` (sequence) and `vrijeme` are set by the plugin.
 - **`items` runs only in `feed generate`**, never when `/cjenik/` is viewed. Run `feed generate` once after adding a source; until then its table shows "Još nema objavljenih cjenika.".
-- **A source is dropped** (and reported with the `neuralab_anchor_price_source_rejected` action, plus the debug log when `WP_DEBUG_LOG` is on) if it is not an array, lacks `key`, `title`, `store_type`, `store_code` or a callable `items`, has a key that isn't a lowercase slug, repeats a key, uses `webshop` as key, or would produce the same file name parts as another source or the webshop.
-- **If `items` throws** or returns something that isn't rows, that source is skipped for the run (no partial file, no sequence number used) and the other sources are published.
-- **Archive:** old files stay reachable at `/cjenik/{file}.xml` after a source is removed, until pruned by `retention_days`, but the source's table no longer shows.
+- **A source is dropped** (and reported by `feed generate` with the `neuralab_anchor_price_source_rejected` action, plus the debug log when `WP_DEBUG_LOG` is on; page views don't report) if it is not an array, lacks `key`, `title`, `store_type`, `store_code` or a callable `items`, has a key that isn't a lowercase slug of at most 64 characters, repeats a key, uses `webshop` as key, or would produce the same file name parts as another source or the webshop.
+- **If `items` throws**, returns something that isn't rows, or returns rows with inconsistent columns, that source is skipped for the run (no partial file, no sequence number used) and the other sources are published.
+- **If `items` returns no rows,** an empty price list is still published (better than none). `feed generate` warns about it, and with `WP_DEBUG_LOG` on it is also written to the debug log. Under cron with output discarded, only the log shows it.
+- **Archive:** old files stay reachable at `/cjenik/{file}.xml` after a source is removed, but the source's table no longer shows. A full `feed generate` run deletes them once they pass `retention_days`.
 - **On/off:** the `neuralab_anchor_price_enabled` filter with the `feed` context covers all sources.
 
 ## Overriding

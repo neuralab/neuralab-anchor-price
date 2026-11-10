@@ -59,6 +59,13 @@ final class FeedGenerator {
 	private $missing = 0;
 
 	/**
+	 * Unix time the lock was last refreshed.
+	 *
+	 * @var int
+	 */
+	private $lock_refreshed_at = 0;
+
+	/**
 	 * Set up the product source, row builder and writer.
 	 */
 	public function __construct() {
@@ -73,12 +80,13 @@ final class FeedGenerator {
 	 * @param callable|null $on_page Called after each batch with the source key and its running row count.
 	 * @param string        $only    Source key to generate alone; '' for all sources.
 	 *
-	 * @return array|WP_Error `migrated` (legacy files moved) and `sources`: per source key, either
-	 *                        an array with `title`, `file`, `url`, `rows`, `missing_anchor`, `pruned`, or a WP_Error.
-	 *                        WP_Error when the run could not start at all.
+	 * @return array|WP_Error `migrated` (legacy files moved), `orphans_pruned` (old files of sources that
+	 *                        are no longer registered; only when all sources run) and `sources`: per source
+	 *                        key, either an array with `title`, `file`, `url`, `rows`, `missing_anchor`,
+	 *                        `pruned`, or a WP_Error. WP_Error when the run could not start at all.
 	 */
 	public function generate( ?callable $on_page = null, string $only = '' ) {
-		$sources = Sources::all();
+		$sources = Sources::all( true );
 
 		if ( '' !== $only ) {
 			$sources = array_values(
@@ -103,18 +111,44 @@ final class FeedGenerator {
 
 		try {
 			$results = array(
-				'migrated' => FeedStorage::migrate_legacy(),
-				'sources'  => array(),
+				'migrated'       => FeedStorage::migrate_legacy(),
+				'orphans_pruned' => 0,
+				'sources'        => array(),
 			);
 
 			foreach ( $sources as $source ) {
 				$results['sources'][ $source['key'] ] = $this->run( $source, $on_page );
 			}
 
+			if ( '' === $only ) {
+				$results['orphans_pruned'] = $this->prune_unregistered( $sources );
+			}
+
 			return $results;
 		} finally {
 			$this->remove_lock();
 		}
+	}
+
+	/**
+	 * Apply retention to the folders of sources that are no longer registered,
+	 * which no run would otherwise visit.
+	 *
+	 * @param array $sources Registered sources.
+	 *
+	 * @return int Number of deleted files.
+	 */
+	private function prune_unregistered( array $sources ): int {
+		$registered = wp_list_pluck( $sources, 'key' );
+		$deleted    = 0;
+
+		foreach ( FeedStorage::source_dirs() as $key ) {
+			if ( ! in_array( $key, $registered, true ) ) {
+				$deleted += FeedStorage::prune( $key );
+			}
+		}
+
+		return $deleted;
 	}
 
 	/**
@@ -150,6 +184,8 @@ final class FeedGenerator {
 		}
 
 		$rows = 0;
+
+		$this->lock_refreshed_at = time();
 
 		try {
 			$batches = Sources::WEBSHOP === $key ? $this->webshop_batches() : $this->source_batches( $source );
@@ -189,6 +225,11 @@ final class FeedGenerator {
 		}
 
 		FeedStorage::commit_sequence( $sequence, $key );
+
+		// Published anyway: an empty list is better than none. Surfaced in the CLI and the debug log.
+		if ( 0 === $rows ) {
+			DebugLog::write( sprintf( 'source "%s" published an empty price list (%s).', $key, $filename ) );
+		}
 
 		return array(
 			'title'          => $source['title'],
@@ -242,10 +283,11 @@ final class FeedGenerator {
 	 * @throws UnexpectedValueException When `items` returns something other than rows.
 	 */
 	private function source_batches( array $source ): Generator {
-		$limit = max( 1, (int) Config::get( 'batch_size' ) );
-		$rows  = call_user_func( $source['items'] );
-		$items = array();
-		$index = 0;
+		$limit   = max( 1, (int) Config::get( 'batch_size' ) );
+		$rows    = call_user_func( $source['items'] );
+		$items   = array();
+		$index   = 0;
+		$columns = null;
 
 		if ( ! is_iterable( $rows ) ) {
 			throw new UnexpectedValueException( 'items did not return an iterable' );
@@ -256,8 +298,11 @@ final class FeedGenerator {
 				throw new UnexpectedValueException( sprintf( 'row %d is not an array', $index ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- CLI and log output, not HTML.
 			}
 
-			$items[] = $this->row( $row, $index );
+			$items[] = $this->row( $row, $index, $columns );
 			++$index;
+
+			// A slow source can go long without a full batch; keep the lock from looking stale.
+			$this->maybe_refresh_lock();
 
 			if ( count( $items ) === $limit ) {
 				yield $items;
@@ -273,14 +318,15 @@ final class FeedGenerator {
 	/**
 	 * A hooked source's row as strings.
 	 *
-	 * @param array $row   Row keyed by XML element name.
-	 * @param int   $index Row position, for error messages.
+	 * @param array      $row     Row keyed by XML element name.
+	 * @param int        $index   Row position, for error messages.
+	 * @param array|null $columns Column names of the first row; set by it, then every row must match. In first-row order.
 	 *
 	 * @return array<string, string>
 	 *
-	 * @throws UnexpectedValueException When a value is not a scalar or null.
+	 * @throws UnexpectedValueException When a value is not a scalar or null, or the columns differ between rows.
 	 */
-	private function row( array $row, int $index ): array {
+	private function row( array $row, int $index, ?array &$columns ): array {
 		$clean = array();
 
 		foreach ( $row as $column => $value ) {
@@ -291,7 +337,45 @@ final class FeedGenerator {
 			$clean[ (string) $column ] = (string) $value;
 		}
 
-		return $clean;
+		if ( is_null( $columns ) ) {
+			$columns = $this->first_row_columns( $clean );
+		}
+
+		if ( count( $clean ) !== count( $columns ) || ! empty( array_diff_key( $clean, array_flip( $columns ) ) ) ) {
+			throw new UnexpectedValueException( sprintf( 'row %d has different columns than the first row', $index ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- CLI and log output, not HTML.
+		}
+
+		// Same order in every row, whatever order the source built them in.
+		return array_replace( array_fill_keys( $columns, '' ), $clean );
+	}
+
+	/**
+	 * Column names of a source's first row, checked for use as XML elements.
+	 *
+	 * @param array<string, string> $row First row.
+	 *
+	 * @return string[]
+	 *
+	 * @throws UnexpectedValueException When the row is empty or two columns become the same element name.
+	 */
+	private function first_row_columns( array $row ): array {
+		if ( empty( $row ) ) {
+			throw new UnexpectedValueException( 'the first row has no columns' );
+		}
+
+		$names = array();
+
+		foreach ( array_keys( $row ) as $column ) {
+			$name = $this->writer->sanitize_key( (string) $column );
+
+			if ( isset( $names[ $name ] ) ) {
+				throw new UnexpectedValueException( sprintf( 'columns "%s" and "%s" would both be written as <%s>', $names[ $name ], $column, $name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- CLI and log output, not HTML.
+			}
+
+			$names[ $name ] = (string) $column;
+		}
+
+		return array_values( $names );
 	}
 
 	/**
@@ -321,7 +405,18 @@ final class FeedGenerator {
 	 * Keep the lock fresh so long runs are not mistaken for stale ones.
 	 */
 	private function refresh_lock(): void {
+		$this->lock_refreshed_at = time();
+
 		update_option( self::LOCK_OPTION, array( 'acquired_at' => time() ), false );
+	}
+
+	/**
+	 * Refresh the lock if it was last refreshed 30 seconds ago or more.
+	 */
+	private function maybe_refresh_lock(): void {
+		if ( time() - $this->lock_refreshed_at >= 30 ) {
+			$this->refresh_lock();
+		}
 	}
 
 	/**

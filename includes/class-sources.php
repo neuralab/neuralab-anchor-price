@@ -36,9 +36,12 @@ final class Sources {
 	/**
 	 * All valid sources in display order: before, webshop, after.
 	 *
+	 * @param bool $report Report dropped entries (action and debug log). Only the price list run
+	 *                     does; page views and lookups stay quiet so a bad entry can't flood the log.
+	 *
 	 * @return array<int, array{key: string, title: string, store_type: string, store_address: string, store_code: string, items: callable|null}>
 	 */
-	public static function all(): array {
+	public static function all( bool $report = false ): array {
 		$webshop = self::webshop();
 		$keys    = array( self::WEBSHOP => true );
 		$files   = array( self::file_signature( $webshop ) => true );
@@ -57,8 +60,8 @@ final class Sources {
 		 */
 		$after = (array) apply_filters( 'neuralab_anchor_price_sources_after_webshop', array() );
 
-		$before = self::validate( $before, $keys, $files );
-		$after  = self::validate( $after, $keys, $files );
+		$before = self::validate( $before, $keys, $files, $report );
+		$after  = self::validate( $after, $keys, $files, $report );
 
 		return array_merge( $before, array( $webshop ), $after );
 	}
@@ -103,10 +106,11 @@ final class Sources {
 	 * @param array $entries Entries from a filter.
 	 * @param array $keys    Keys already taken; updated.
 	 * @param array $files   File name signatures already taken; updated.
+	 * @param bool  $report  Report dropped entries.
 	 *
 	 * @return array
 	 */
-	private static function validate( array $entries, array &$keys, array &$files ): array {
+	private static function validate( array $entries, array &$keys, array &$files, bool $report ): array {
 		$valid = array();
 
 		foreach ( $entries as $entry ) {
@@ -114,19 +118,19 @@ final class Sources {
 			$source = self::normalize( $entry, $reason );
 
 			if ( is_null( $source ) ) {
-				self::reject( $entry, $reason );
+				self::reject( $entry, $reason, $report );
 				continue;
 			}
 
 			if ( isset( $keys[ $source['key'] ] ) ) {
-				self::reject( $entry, 'duplicate key' );
+				self::reject( $entry, 'duplicate key', $report );
 				continue;
 			}
 
 			$signature = self::file_signature( $source );
 
 			if ( isset( $files[ $signature ] ) ) {
-				self::reject( $entry, 'same store_type, store_address and store_code as another source' );
+				self::reject( $entry, 'same store_type, store_address and store_code as another source', $report );
 				continue;
 			}
 
@@ -164,8 +168,8 @@ final class Sources {
 			return null;
 		}
 
-		if ( ! preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $entry['key'] ) ) {
-			$reason = 'key must be a lowercase slug (a-z, 0-9, hyphens)';
+		if ( ! FeedStorage::is_valid_key( $entry['key'] ) ) {
+			$reason = sprintf( 'key must be a lowercase slug (a-z, 0-9, hyphens), at most %d characters', FeedStorage::MAX_KEY_LENGTH );
 			return null;
 		}
 
@@ -201,8 +205,13 @@ final class Sources {
 	 *
 	 * @param mixed  $entry  Entry from a filter.
 	 * @param string $reason Why it was dropped.
+	 * @param bool   $report Whether to report it.
 	 */
-	private static function reject( $entry, string $reason ): void {
+	private static function reject( $entry, string $reason, bool $report ): void {
+		if ( ! $report ) {
+			return;
+		}
+
 		/**
 		 * Fires when a source from the before/after filters is dropped.
 		 *
@@ -211,10 +220,8 @@ final class Sources {
 		 */
 		do_action( 'neuralab_anchor_price_source_rejected', $entry, $reason );
 
-		if ( defined( 'WP_DEBUG' ) && WP_DEBUG && defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
-			$key = is_array( $entry ) && isset( $entry['key'] ) && is_string( $entry['key'] ) ? $entry['key'] : '?';
+		$key = is_array( $entry ) && isset( $entry['key'] ) && is_string( $entry['key'] ) ? $entry['key'] : '?';
 
-			error_log( sprintf( 'neuralab-anchor-price: source "%s" dropped: %s.', $key, $reason ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Debug log only, and only when WP_DEBUG_LOG is on.
-		}
+		DebugLog::write( sprintf( 'source "%s" dropped: %s.', $key, $reason ) );
 	}
 }

@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace NeuralabAnchorPrice;
 
+use InvalidArgumentException;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -22,19 +24,59 @@ defined( 'ABSPATH' ) || exit;
 final class FeedStorage {
 	const SEQUENCE_OPTION = 'nap_feed_sequence';
 
+	// Keeps `nap_feed_sequence_{key}` inside WordPress's 191-character option name limit and the key a sane folder name.
+	const MAX_KEY_LENGTH = 64;
+
+	/**
+	 * Whether a string can be a source key: a lowercase slug of limited length.
+	 *
+	 * @param string $key Key.
+	 *
+	 * @return bool
+	 */
+	public static function is_valid_key( string $key ): bool {
+		return strlen( $key ) <= self::MAX_KEY_LENGTH && 1 === preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $key );
+	}
+
 	/**
 	 * Absolute path of the feed directory, or of one source's subfolder.
 	 *
 	 * @param string $source Source key; '' for the root directory.
 	 *
 	 * @return string
+	 *
+	 * @throws InvalidArgumentException When the key is not valid. A cleaned-up key could point at another folder, such as the root.
 	 */
 	public static function get_dir_path( string $source = '' ): string {
 		$upload_dir = wp_upload_dir( null, false );
 		$root       = trailingslashit( $upload_dir['basedir'] ) . sanitize_file_name( (string) Config::get( 'storage_dir' ) );
-		$source     = (string) preg_replace( '/[^a-z0-9-]/', '', $source );
 
-		return '' === $source ? $root : $root . '/' . $source;
+		if ( '' === $source ) {
+			return $root;
+		}
+
+		if ( ! self::is_valid_key( $source ) ) {
+			throw new InvalidArgumentException( 'Invalid price list source key.' );
+		}
+
+		return $root . '/' . $source;
+	}
+
+	/**
+	 * Keys of the subfolders that exist, registered or not.
+	 *
+	 * @return string[]
+	 */
+	public static function source_dirs(): array {
+		$keys = array();
+
+		foreach ( (array) glob( self::get_dir_path() . '/*', GLOB_ONLYDIR ) as $dir ) {
+			if ( self::is_valid_key( basename( $dir ) ) ) {
+				$keys[] = basename( $dir );
+			}
+		}
+
+		return $keys;
 	}
 
 	/**

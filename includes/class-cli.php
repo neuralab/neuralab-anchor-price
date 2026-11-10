@@ -227,6 +227,10 @@ final class Cli {
 			WP_CLI::log( sprintf( 'Moved %d webshop files into their subfolder.', $result['migrated'] ) );
 		}
 
+		if ( $result['orphans_pruned'] > 0 ) {
+			WP_CLI::log( sprintf( 'Old files deleted from sources that are no longer registered: %d', $result['orphans_pruned'] ) );
+		}
+
 		$failed = 0;
 
 		foreach ( $result['sources'] as $key => $source ) {
@@ -241,6 +245,10 @@ final class Cli {
 			WP_CLI::log( sprintf( '  URL: %s', $source['url'] ) );
 			WP_CLI::log( sprintf( '  Rows: %d', $source['rows'] ) );
 			WP_CLI::log( sprintf( '  Old files deleted: %d', $source['pruned'] ) );
+
+			if ( 0 === $source['rows'] ) {
+				WP_CLI::warning( sprintf( '%s: the price list is empty.', $key ) );
+			}
 
 			if ( $source['missing_anchor'] > 0 ) {
 				WP_CLI::warning( sprintf( '%s: %d rows have no anchor price.', $key, $source['missing_anchor'] ) );

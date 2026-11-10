@@ -263,4 +263,34 @@ class Test_FeedStorage extends TestCase {
 		$this->assertSame( array(), FeedStorage::list_files( 'ilica' ) );
 		$this->assertCount( 1, FeedStorage::list_files() );
 	}
+
+	/**
+	 * A key that is not a valid slug must throw, never resolve to another folder (such as the root, which prune() would then clean).
+	 */
+	public function test_invalid_source_key_throws(): void {
+		foreach ( array( 'Ilica', '../x', 'a/b', '-a', str_repeat( 'a', 65 ) ) as $bad ) {
+			try {
+				FeedStorage::get_dir_path( $bad );
+				$this->fail( 'Expected an exception for ' . $bad );
+			} catch ( \InvalidArgumentException $e ) {
+				$this->assertSame( 'Invalid price list source key.', $e->getMessage() );
+			}
+		}
+
+		$this->assertSame( FeedStorage::get_dir_path() . '/ilica-2', FeedStorage::get_dir_path( 'ilica-2' ) );
+	}
+
+	/**
+	 * source_dirs() lists subfolders that are valid keys, registered or not.
+	 */
+	public function test_source_dirs(): void {
+		wp_mkdir_p( FeedStorage::get_dir_path( 'webshop' ) );
+		wp_mkdir_p( FeedStorage::get_dir_path( 'gone' ) );
+		wp_mkdir_p( FeedStorage::get_dir_path() . '/Not A Key' );
+
+		$dirs = FeedStorage::source_dirs();
+		sort( $dirs );
+
+		$this->assertSame( array( 'gone', 'webshop' ), $dirs );
+	}
 }

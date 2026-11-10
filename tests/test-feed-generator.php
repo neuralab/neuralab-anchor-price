@@ -438,4 +438,115 @@ class Test_FeedGenerator extends TestCase {
 		$this->assertFileExists( FeedStorage::get_dir_path( 'webshop' ) . '/legacy.xml' );
 		$this->assertCount( 2, FeedStorage::list_files( 'webshop' ) );
 	}
+
+	/**
+	 * Old files of a source that is no longer registered are pruned by a full run, not by a single-source run.
+	 */
+	public function test_unregistered_source_files_are_pruned(): void {
+		$dir = FeedStorage::get_dir_path( 'gone' );
+		wp_mkdir_p( $dir );
+		file_put_contents( "$dir/old.xml", '<cjenik/>' );
+		touch( "$dir/old.xml", time() - 40 * DAY_IN_SECONDS );
+		file_put_contents( "$dir/recent.xml", '<cjenik/>' );
+
+		$only = ( new FeedGenerator() )->generate( null, 'webshop' );
+		$this->assertSame( 0, $only['orphans_pruned'] );
+		$this->assertFileExists( "$dir/old.xml" );
+
+		$run = ( new FeedGenerator() )->generate();
+		$this->assertSame( 1, $run['orphans_pruned'] );
+		$this->assertFileDoesNotExist( "$dir/old.xml" );
+		$this->assertFileExists( "$dir/recent.xml" );
+	}
+
+	/**
+	 * An empty hooked source still publishes a file, with zero rows, so the CLI can warn.
+	 */
+	public function test_empty_source_is_published_with_zero_rows(): void {
+		$this->add_source( 'before', 'empty', array() );
+
+		$run = ( new FeedGenerator() )->generate();
+
+		$this->assertSame( 0, $run['sources']['empty']['rows'] );
+		$this->assertCount( 1, FeedStorage::list_files( 'empty' ) );
+	}
+
+	/**
+	 * Rows must have the same columns as the first row; their order doesn't matter and is normalised.
+	 */
+	public function test_rows_share_columns_of_first_row(): void {
+		$this->add_source(
+			'before',
+			'ok',
+			array(
+				array(
+					'naziv' => 'A',
+					'cijena' => '1',
+				),
+				array(
+					'cijena' => '2',
+					'naziv'  => 'B',
+				),
+			)
+		);
+
+		$run = ( new FeedGenerator() )->generate();
+		$xml = simplexml_load_file( FeedStorage::get_dir_path( 'ok' ) . '/' . $run['sources']['ok']['file'] );
+
+		$this->assertSame( array( 'naziv', 'cijena' ), array_keys( get_object_vars( $xml->proizvod[1] ) ) );
+		$this->assertSame( 'B', (string) $xml->proizvod[1]->naziv );
+	}
+
+	/**
+	 * Rows with different columns, an empty first row, or columns that collide as XML names fail the source.
+	 *
+	 * @dataProvider bad_structure_provider
+	 *
+	 * @param array $rows Rows from the source.
+	 */
+	public function test_bad_row_structure_fails_source( array $rows ): void {
+		$this->add_source( 'before', 'bad', $rows );
+
+		$run = ( new FeedGenerator() )->generate();
+
+		$this->assertWPError( $run['sources']['bad'] );
+		$this->assertSame( array(), FeedStorage::list_files( 'bad' ) );
+		$this->assertSame( 1, FeedStorage::next_sequence( 'bad' ) );
+	}
+
+	/**
+	 * Cases for test_bad_row_structure_fails_source.
+	 *
+	 * @return array
+	 */
+	public function bad_structure_provider(): array {
+		return array(
+			'missing column'   => array( array( array( 'a' => '1', 'b' => '2' ), array( 'a' => '1' ) ) ),
+			'extra column'     => array( array( array( 'a' => '1' ), array( 'a' => '1', 'b' => '2' ) ) ),
+			'different column' => array( array( array( 'a' => '1' ), array( 'b' => '1' ) ) ),
+			'empty first row'  => array( array( array() ) ),
+			'colliding names'  => array( array( array( 'a b' => '1', 'a_b' => '2' ) ) ),
+		);
+	}
+
+	/**
+	 * The lock is refreshed during long row pulls, but not on every row.
+	 */
+	public function test_lock_refresh_is_throttled(): void {
+		$generator = new FeedGenerator();
+		$method    = new \ReflectionMethod( $generator, 'maybe_refresh_lock' );
+		$method->setAccessible( true );
+		$property = new \ReflectionProperty( $generator, 'lock_refreshed_at' );
+		$property->setAccessible( true );
+
+		add_option( FeedGenerator::LOCK_OPTION, array( 'acquired_at' => 1000 ), '', false );
+
+		$property->setValue( $generator, time() - 5 );
+		$method->invoke( $generator );
+		$this->assertSame( 1000, get_option( FeedGenerator::LOCK_OPTION )['acquired_at'], 'Within 30 seconds: no write' );
+
+		$property->setValue( $generator, time() - 31 );
+		$method->invoke( $generator );
+		$this->assertGreaterThan( 1000, get_option( FeedGenerator::LOCK_OPTION )['acquired_at'], 'After 30 seconds: refreshed' );
+	}
 }
