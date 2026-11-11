@@ -3,7 +3,7 @@
  * Plugin Name: Neuralab Anchor Price
  * Plugin URI: https://www.neuralab.net
  * Description: Croatian anchor price (sidrena cijena) display and daily XML price list feed for WooCommerce (NN 101/26).
- * Version: 0.2.2
+ * Version: 0.3.0-rc3
  * License: GPL-2.0-or-later
  * Author: development@neuralab.net
  * Author URI: https://www.neuralab.net
@@ -42,6 +42,8 @@ require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-price-display.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-shortcode.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-product-data-provider.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-feed-fields.php';
+require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-debug-log.php';
+require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-sources.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-feed-storage.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-feed-file-writer.php';
 require_once NEURALAB_ANCHOR_PRICE_DIR . 'includes/class-xml-file-writer.php';

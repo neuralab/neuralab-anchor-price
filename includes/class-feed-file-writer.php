@@ -22,6 +22,22 @@ defined( 'ABSPATH' ) || exit;
  */
 abstract class FeedFileWriter {
 	/**
+	 * Source key; files go into its subfolder. '' writes to the root directory.
+	 *
+	 * @var string
+	 */
+	protected $source = '';
+
+	/**
+	 * Set the source whose subfolder the next file goes into. Call before start().
+	 *
+	 * @param string $source Source key.
+	 */
+	public function set_source( string $source ): void {
+		$this->source = $source;
+	}
+
+	/**
 	 * Start a feed file.
 	 *
 	 * @param string $filename File name.
@@ -29,20 +45,20 @@ abstract class FeedFileWriter {
 	 * @return true|WP_Error
 	 */
 	public function start( string $filename ) {
-		$dir_result = static::ensure_feed_dir();
+		$dir_result = static::ensure_feed_dir( $this->source );
 
 		if ( is_wp_error( $dir_result ) ) {
 			return $dir_result;
 		}
 
-		if ( ! static::is_feed_dir_writable() ) {
+		if ( ! static::is_feed_dir_writable( $this->source ) ) {
 			return new WP_Error(
 				'feed_dir_not_writable',
 				'Feed directory is not writable.'
 			);
 		}
 
-		$temp_file = static::get_temp_file_path( $filename );
+		$temp_file = static::get_temp_file_path( $filename, $this->source );
 
 		if ( file_exists( $temp_file ) && ! unlink( $temp_file ) ) {
 			return new WP_Error(
@@ -76,7 +92,7 @@ abstract class FeedFileWriter {
 			return true;
 		}
 
-		$temp_file = static::get_temp_file_path( $filename );
+		$temp_file = static::get_temp_file_path( $filename, $this->source );
 
 		if ( ! file_exists( $temp_file ) ) {
 			return new WP_Error(
@@ -111,8 +127,8 @@ abstract class FeedFileWriter {
 	 * @return true|WP_Error
 	 */
 	public function finish( string $filename ) {
-		$temp_file  = static::get_temp_file_path( $filename );
-		$final_file = static::get_file_path( $filename );
+		$temp_file  = static::get_temp_file_path( $filename, $this->source );
+		$final_file = static::get_file_path( $filename, $this->source );
 
 		if ( ! file_exists( $temp_file ) ) {
 			return new WP_Error(
@@ -155,7 +171,7 @@ abstract class FeedFileWriter {
 	 * @return true|WP_Error
 	 */
 	public function abort( string $filename ) {
-		$temp_path = static::get_temp_file_path( $filename );
+		$temp_path = static::get_temp_file_path( $filename, $this->source );
 
 		if ( file_exists( $temp_path ) && ! unlink( $temp_path ) ) {
 			return new WP_Error(
@@ -202,13 +218,30 @@ abstract class FeedFileWriter {
 	}
 
 	/**
-	 * Ensure the feed directory exists and is not listable.
+	 * Ensure the feed directory and the source's subfolder exist and are not listable.
+	 *
+	 * @param string $source Source key; '' for the root directory only.
 	 *
 	 * @return true|WP_Error
 	 */
-	protected static function ensure_feed_dir() {
-		$dir = FeedStorage::get_dir_path();
+	protected static function ensure_feed_dir( string $source = '' ) {
+		$result = static::ensure_dir( FeedStorage::get_dir_path() );
 
+		if ( is_wp_error( $result ) || '' === $source ) {
+			return $result;
+		}
+
+		return static::ensure_dir( FeedStorage::get_dir_path( $source ) );
+	}
+
+	/**
+	 * Create a directory if needed and put an empty index.php in it.
+	 *
+	 * @param string $dir Absolute path.
+	 *
+	 * @return true|WP_Error
+	 */
+	protected static function ensure_dir( string $dir ) {
 		if ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {
 			return new WP_Error(
 				'feed_dir_create_failed',
@@ -261,33 +294,37 @@ abstract class FeedFileWriter {
 	 * Get a feed file path.
 	 *
 	 * @param string $filename File name.
+	 * @param string $source   Source key; '' for the root directory.
 	 *
 	 * @return string
 	 */
-	public static function get_file_path( string $filename ): string {
+	public static function get_file_path( string $filename, string $source = '' ): string {
 		// Names come from FeedStorage::build_filename(), already sanitized.
 		// sanitize_file_name() would alter dotted parts like "shop.hr" to "shop_.hr".
-		return trailingslashit( FeedStorage::get_dir_path() ) . basename( $filename );
+		return trailingslashit( FeedStorage::get_dir_path( $source ) ) . basename( $filename );
 	}
 
 	/**
 	 * Get a temporary file path.
 	 *
 	 * @param string $filename File name.
+	 * @param string $source   Source key; '' for the root directory.
 	 *
 	 * @return string
 	 */
-	public static function get_temp_file_path( string $filename ): string {
-		return static::get_file_path( $filename ) . '.tmp';
+	public static function get_temp_file_path( string $filename, string $source = '' ): string {
+		return static::get_file_path( $filename, $source ) . '.tmp';
 	}
 
 	/**
-	 * Check if the feed directory is writable.
+	 * Check if the feed directory (or a source's subfolder) is writable.
+	 *
+	 * @param string $source Source key; '' for the root directory.
 	 *
 	 * @return bool
 	 */
-	public static function is_feed_dir_writable(): bool {
-		$dir = FeedStorage::get_dir_path();
+	public static function is_feed_dir_writable( string $source = '' ): bool {
+		$dir = FeedStorage::get_dir_path( $source );
 
 		if ( ! is_dir( $dir ) || ! is_writable( $dir ) ) {
 			return false;

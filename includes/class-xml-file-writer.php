@@ -102,7 +102,7 @@ class XmlFileWriter extends FeedFileWriter {
 	 *
 	 * @return string
 	 */
-	protected function sanitize_key( string $key ): string {
+	public function sanitize_key( string $key ): string {
 		$key = (string) preg_replace( '/[^a-zA-Z0-9_\-]/', '_', $key );
 
 		if ( '' === $key ) {

@@ -31,6 +31,9 @@ return array(
 	'store_address'       => '',
 	'store_code'          => 'WS-01',
 
+	// Heading of the webshop's table on the archive page.
+	'webshop_title'       => 'Webshop',
+
 	// Anchor date used when a product has an anchor price but no date (Odluka 1.1).
 	'default_anchor_date' => '2026-09-10',
 
