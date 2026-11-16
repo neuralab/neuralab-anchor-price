@@ -9,11 +9,14 @@ Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCo
 
 ## Setup
 
-1. Install the latest release:
-   - **In the browser:** open the [latest release](https://github.com/neuralab/neuralab-anchor-price/releases/latest), download `neuralab-anchor-price-{version}.zip` and upload it in **Plugins → Add New → Upload Plugin**.
-   - **With WP-CLI:** run `wp plugin install neuralab-anchor-price-{version}.zip` on the downloaded file (copy it to the server first).
-2. Activate it in **Plugins → Installed Plugins → Neuralab Anchor Price → Activate**, or with `wp plugin activate neuralab-anchor-price`. WooCommerce must be active.
-3. Set the store details in the theme's `functions.php` (see [Overriding](#overriding)):
+Steps for a new site, in order. Installing and activating work from the admin; WP-CLI is only needed for steps 4 to 7.
+
+1. **Install** the latest release, either way:
+   - **In the admin:** download `neuralab-anchor-price-{version}.zip` from the [latest release](https://github.com/neuralab/neuralab-anchor-price/releases/latest) and upload it in **Plugins → Add New → Upload Plugin**.
+   - **With WP-CLI:** `wp plugin install neuralab-anchor-price-{version}.zip` on the downloaded file (copy it to the server first).
+   - **Locally:** copy the plugin folder into `wp-content/plugins/`.
+2. **Activate** it in **Plugins → Installed Plugins**, or with `wp plugin activate neuralab-anchor-price`. WooCommerce must be active.
+3. **Set the store details** in the theme's `functions.php` (see [Overriding](#overriding)):
    ```php
    add_filter( 'neuralab_anchor_price_config', function ( $config ) {
    	$config['store_address'] = 'Ilica 150 Zagreb';
@@ -21,19 +24,24 @@ Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCo
    	return $config;
    } );
    ```
-4. Fill in anchor prices from current regular prices:
+4. **Import the 10. 9. 2026 prices**, if you have a CSV with them (`product_id` and `regular_price` columns, see [Anchor prices](#anchor-prices)). Run `--dry-run` first, it only counts:
+   ```sh
+   wp neuralab-anchor-price import-anchor-prices regular-prices-2026-09-10.csv --dry-run
+   wp neuralab-anchor-price import-anchor-prices regular-prices-2026-09-10.csv
+   ```
+5. **Seed the rest:** products that still have no anchor price get their current regular price. Without a CSV, this is the only anchor step. Both commands skip products that already have an anchor price, so import first and seed second:
    ```sh
    wp neuralab-anchor-price seed-anchor-prices --dry-run
    wp neuralab-anchor-price seed-anchor-prices
    ```
-5. Generate the first price list and check `https://example.com/cjenik/`:
+6. **Generate the first price list** and check `https://example.com/cjenik/`:
    ```sh
    wp --url=https://example.com neuralab-anchor-price feed generate
    ```
-6. Add the crontab entry (see [Daily price list](#daily-price-list)).
-7. Link `/cjenik/` from the site (menu, footer or legal page).
+7. **Schedule it** with the crontab entry from [Daily price list](#daily-price-list).
+8. **Link `/cjenik/`** from the site (menu, footer or legal page).
 
-**Updating:** install the latest release the same way. WordPress asks to replace the installed version, or add `--force` to `wp plugin install`. Settings live in the theme, so nothing in the plugin folder needs keeping. Since the version that added price list sources, the webshop's files are stored in a `webshop/` subfolder. When updating from an older version, the first `feed generate` moves the existing files there; their URLs don't change.
+**Updating:** install the latest release the same way. WordPress asks to replace the installed version, or add `--force` to `wp plugin install`. Settings live in the theme, so nothing in the plugin folder needs keeping. Since 0.3.0, the webshop's files are stored in a `webshop/` subfolder. When updating from an older version, the first `feed generate` moves the existing files there; their URLs don't change.
 
 ## Anchor prices
 
@@ -145,7 +153,11 @@ add_filter( 'neuralab_anchor_price_sources_after_webshop', function ( $sources )
 ```
 
 - **Rows** have the same shape as the webshop's: an array keyed by XML element name, with the same elements as `feed_fields` in `config.php`. Values are cast to strings, `null` becomes empty. Every row must have the same columns as the first one (the order doesn't matter), and two column names can't become the same XML element (`a b` and `a_b` both become `a_b`). `items` can return an array or be a generator; rows are written in batches of `batch_size`.
-- **On demand:** add `'on_demand' => true` to keep a source out of the daily `feed generate`, for example one fed by an upload. It then runs only when asked for by key, with `wp neuralab-anchor-price feed generate --source=<key>` or `( new \NeuralabAnchorPrice\FeedGenerator() )->generate( null, '<key>' )` from PHP, which returns the result or a `WP_Error` the caller can show. The plugin doesn't know what triggers it or where its input comes from: whatever calls `generate()` can set the input first (for example a path the `items` callable reads), as both run in the same request. The source's table still shows, and old files are still deleted after `retention_days` by the daily run.
+- **On demand:** add `'on_demand' => true` to keep a source out of the daily `feed generate`, for example one fed by a file upload. It then runs only when asked for by key:
+  - WP-CLI: `wp neuralab-anchor-price feed generate --source=<key>`
+  - PHP: `( new \NeuralabAnchorPrice\FeedGenerator() )->generate( null, '<key>' )`. It returns the result or a `WP_Error` the caller can show.
+
+  The plugin doesn't know what triggers the run or where the input comes from. Whatever calls `generate()` can set the input first (for example a file path the `items` callable reads), because both run in the same request. The source's table still shows, and the daily run still deletes its old files after `retention_days`.
 - **Root attributes** `oblik_objekta`, `adresa_objekta`, `oznaka_objekta` come from the source. `broj_pohrane` (sequence) and `vrijeme` are set by the plugin.
 - **`items` runs only in `feed generate`**, never when `/cjenik/` is viewed. Run `feed generate` once after adding a source; until then its table shows "Još nema objavljenih cjenika.".
 - **A source is dropped** (and reported by `feed generate` with the `neuralab_anchor_price_source_rejected` action, plus the debug log when `WP_DEBUG_LOG` is on; page views don't report) if it is not an array, lacks `key`, `title`, `store_type`, `store_code` or a callable `items`, has a key that isn't a lowercase slug of at most 64 characters, repeats a key, uses `webshop` as key, or would produce the same file name parts as another source or the webshop.
@@ -160,7 +172,7 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 
 ### Settings
 
-| Key | Default | |
+| Key | Default | Description |
 |---|---|---|
 | `store_type` | `webshop` | File name part 1 (webshop; [additional sources](#additional-price-lists) set their own) |
 | `store_address` | site domain | File name part 2 |
@@ -271,10 +283,10 @@ wp i18n make-mo languages
 Pushing a version tag builds the installable zip and publishes it as a GitHub release:
 
 1. Bump `Version:` in the header of `neuralab-anchor-price.php`. That's the only place the version is set.
-2. Commit, then create an annotated tag whose message is the release description, and push:
+2. Commit, then create an annotated tag whose message is the release description, and push the branch and the tag. The workflow only runs on a tag push:
    ```sh
-   git tag -a v0.2.2 -m "Short title" -m "What changed, one line per change."
-   git push origin main v0.2.2
+   git tag -a v0.3.1 -m "Short title" -m "What changed, one line per change."
+   git push origin main v0.3.1
    ```
    The tag message becomes the top of the release notes, followed by the generated list of commits.
 
