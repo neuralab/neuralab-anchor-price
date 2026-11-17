@@ -92,16 +92,16 @@ return array(
 	 * Columns with no native WooCommerce source are empty by default.
 	 */
 	'feed_fields'         => array(
-		'sifra'                         => 'sku',
-		'barkod'                        => 'gtin',
 		'naziv'                         => 'name',
+		'sifra'                         => 'sku',
 		'marka'                         => 'taxonomy:product_brand',
 		'neto_kolicina'                 => '',
 		'jedinica_mjere'                => '',
-		'jedinicna_cijena'              => '',
 		'maloprodajna_cijena'           => 'price',
 		'posebni_oblik_prodaje'         => 'on_sale',
 		'naziv_posebnog_oblika_prodaje' => 'sale_name',
+		'jedinicna_cijena'              => '',
+		'barkod'                        => 'gtin',
 		'sidrena_cijena'                => 'anchor_price',
 		'datum_sidrene_cijene'          => 'anchor_date',
 	),
