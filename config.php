@@ -54,7 +54,7 @@ return array(
 	// Directory inside wp-content/uploads where feed files are written.
 	'storage_dir'         => 'neuralab-anchor-price',
 
-	// Feed files older than this many days are deleted after each run (NN 132/2026 requires 15 days after replacement).
+	// A replaced feed file is deleted this many days after the file that replaced it was published (NN 132/2026 requires 15). The current file is never deleted.
 	'retention_days'      => 15,
 
 	// Products loaded per query during feed generation and seeding.

@@ -465,17 +465,21 @@ class Test_FeedGenerator extends TestCase {
 	public function test_unregistered_source_files_are_pruned(): void {
 		$dir = FeedStorage::get_dir_path( 'gone' );
 		wp_mkdir_p( $dir );
+		file_put_contents( "$dir/older.xml", '<cjenik/>' );
+		touch( "$dir/older.xml", time() - 60 * DAY_IN_SECONDS );
 		file_put_contents( "$dir/old.xml", '<cjenik/>' );
 		touch( "$dir/old.xml", time() - 40 * DAY_IN_SECONDS );
 		file_put_contents( "$dir/recent.xml", '<cjenik/>' );
 
 		$only = ( new FeedGenerator() )->generate( null, 'webshop' );
 		$this->assertSame( 0, $only['idle_pruned'] );
-		$this->assertFileExists( "$dir/old.xml" );
+		$this->assertFileExists( "$dir/older.xml" );
 
+		// older.xml was replaced 40 days ago; old.xml was replaced just now and stays for now.
 		$run = ( new FeedGenerator() )->generate();
 		$this->assertSame( 1, $run['idle_pruned'] );
-		$this->assertFileDoesNotExist( "$dir/old.xml" );
+		$this->assertFileDoesNotExist( "$dir/older.xml" );
+		$this->assertFileExists( "$dir/old.xml" );
 		$this->assertFileExists( "$dir/recent.xml" );
 	}
 
@@ -610,21 +614,23 @@ class Test_FeedGenerator extends TestCase {
 	}
 
 	/**
-	 * Retention still applies to an on-demand source's files when the daily run skips it, but recent files stay.
+	 * Retention still applies to an on-demand source's replaced files when the daily run skips it,
+	 * but its current file stays however old: a list published once must remain available.
 	 */
 	public function test_full_run_prunes_skipped_on_demand_files(): void {
 		$this->add_source( 'before', 'upload', array(), array( 'on_demand' => true ) );
 
 		$dir = FeedStorage::get_dir_path( 'upload' );
 		wp_mkdir_p( $dir );
-		file_put_contents( "$dir/old.xml", '<cjenik/>' );
-		touch( "$dir/old.xml", time() - 40 * DAY_IN_SECONDS );
-		file_put_contents( "$dir/recent.xml", '<cjenik/>' );
+		file_put_contents( "$dir/older.xml", '<cjenik/>' );
+		touch( "$dir/older.xml", time() - 60 * DAY_IN_SECONDS );
+		file_put_contents( "$dir/current.xml", '<cjenik/>' );
+		touch( "$dir/current.xml", time() - 40 * DAY_IN_SECONDS );
 
 		$run = ( new FeedGenerator() )->generate();
 
 		$this->assertSame( 1, $run['idle_pruned'] );
-		$this->assertFileDoesNotExist( "$dir/old.xml" );
-		$this->assertFileExists( "$dir/recent.xml" );
+		$this->assertFileDoesNotExist( "$dir/older.xml" );
+		$this->assertFileExists( "$dir/current.xml" );
 	}
 }

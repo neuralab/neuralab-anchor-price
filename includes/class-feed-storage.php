@@ -308,7 +308,14 @@ final class FeedStorage {
 	}
 
 	/**
-	 * Delete one source's feed files older than the retention period.
+	 * Delete one source's feed files that were replaced more than the retention
+	 * period ago (NN 132/2026: a replaced list stays available for 15 days).
+	 *
+	 * A file is replaced when the next one is published. The newest file of a
+	 * registered source is the current price list and is never deleted, however
+	 * old, so a list published once (a service list from an upload) stays up.
+	 * A source that is no longer registered has no current list; its newest
+	 * file goes by its own age.
 	 *
 	 * @param string $source Source key.
 	 *
@@ -316,10 +323,22 @@ final class FeedStorage {
 	 */
 	public static function prune( string $source = Sources::WEBSHOP ): int {
 		$cutoff  = time() - max( 15, (int) Config::get( 'retention_days' ) ) * DAY_IN_SECONDS;
+		$files   = self::list_files( $source );
+		$current = ! is_null( Sources::get( $source ) );
 		$deleted = 0;
 
-		foreach ( self::list_files( $source ) as $file ) {
-			if ( $file['time'] < $cutoff && wp_delete_file_from_directory( $file['path'], self::get_dir_path() ) ) {
+		foreach ( $files as $i => $file ) {
+			if ( 0 === $i ) {
+				if ( $current ) {
+					continue;
+				}
+
+				$replaced = $file['time'];
+			} else {
+				$replaced = $files[ $i - 1 ]['time'];
+			}
+
+			if ( $replaced < $cutoff && wp_delete_file_from_directory( $file['path'], self::get_dir_path() ) ) {
 				++$deleted;
 			}
 		}
