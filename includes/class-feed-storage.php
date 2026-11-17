@@ -92,10 +92,9 @@ final class FeedStorage {
 
 	/**
 	 * Build the file name required by Odluka 2.4:
-	 * {type}_{address}_{code}_{sequence}_{d.m.Y}_{H-i}.xml
+	 * {type}_{address}_{code}_{sequence}_{GGGGMMDD}_{SSMM}.xml
 	 *
-	 * The regulation's example uses "07:45"; a colon is not a valid file
-	 * name character on every system, so the time uses a hyphen.
+	 * Date and time are in the site's time zone, e.g. 20261001_0745.
 	 *
 	 * @param int        $sequence  Sequence number (broj pohrane).
 	 * @param int        $timestamp Unix timestamp of the run.
@@ -110,8 +109,8 @@ final class FeedStorage {
 			self::filename_part( self::get_store_address( $source['store_address'] ) ),
 			self::filename_part( $source['store_code'] ),
 			str_pad( (string) $sequence, 3, '0', STR_PAD_LEFT ),
-			wp_date( 'd.m.Y', $timestamp ),
-			wp_date( 'H-i', $timestamp ),
+			wp_date( 'Ymd', $timestamp ),
+			wp_date( 'Hi', $timestamp ),
 		);
 
 		return implode( '_', $parts ) . '.xml';

@@ -36,7 +36,7 @@ class Test_FeedStorage extends TestCase {
 		);
 
 		$this->assertSame(
-			'prodavaonica_Ilica-150-Zagreb_P-01_104_01.10.2026_07-45.xml',
+			'prodavaonica_Ilica-150-Zagreb_P-01_104_20261001_0745.xml',
 			FeedStorage::build_filename( 104, $this->zagreb( '2026-10-01 07:45' ) )
 		);
 	}
@@ -123,9 +123,9 @@ class Test_FeedStorage extends TestCase {
 	public function test_resolve_rejects_unknown_and_traversal(): void {
 		$dir = FeedStorage::get_dir_path();
 		wp_mkdir_p( $dir );
-		file_put_contents( $dir . '/webshop_a_b_001_01.10.2026_07-45.xml', '<cjenik/>' );
+		file_put_contents( $dir . '/webshop_a_b_001_20261001_0745.xml', '<cjenik/>' );
 
-		$this->assertSame( $dir . '/webshop_a_b_001_01.10.2026_07-45.xml', FeedStorage::resolve( 'webshop_a_b_001_01.10.2026_07-45.xml' ) );
+		$this->assertSame( $dir . '/webshop_a_b_001_20261001_0745.xml', FeedStorage::resolve( 'webshop_a_b_001_20261001_0745.xml' ) );
 
 		foreach ( array( 'nope.xml', '../wp-config.php', '../../../wp-config.xml', 'index.php', '' ) as $bad ) {
 			$this->assertNull( FeedStorage::resolve( $bad ), $bad );
@@ -181,7 +181,7 @@ class Test_FeedStorage extends TestCase {
 		);
 
 		$this->assertSame(
-			'usluge_Ilica-150-Zagreb_U-02_003_01.10.2026_07-45.xml',
+			'usluge_Ilica-150-Zagreb_U-02_003_20261001_0745.xml',
 			FeedStorage::build_filename( 3, $this->zagreb( '2026-10-01 07:45' ), $source )
 		);
 	}
