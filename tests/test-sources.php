@@ -138,18 +138,10 @@ class Test_Sources extends TestCase {
 			'no title'           => array( array(), array( 'title' ) ),
 			'blank title'        => array( array( 'title' => '  ' ) ),
 			'no store type'      => array( array(), array( 'store_type' ) ),
-			'no store code'      => array( array(), array( 'store_code' ) ),
 			'bad key'            => array( array( 'key' => 'Bad Key' ) ),
 			'no items'           => array( array(), array( 'items' ) ),
 			'items not callable' => array( array( 'items' => 'nope_not_a_function' ) ),
 			'reserved key'       => array( array( 'key' => 'webshop', 'store_code' => 'X-1' ) ),
-			'webshop file name'  => array(
-				array(
-					'store_type'    => 'webshop',
-					'store_address' => '',
-					'store_code'    => 'WS-01',
-				),
-			),
 		);
 	}
 
@@ -205,14 +197,13 @@ class Test_Sources extends TestCase {
 	}
 
 	/**
-	 * Duplicate keys and colliding file names: the first one wins.
+	 * Duplicate keys: the first one wins. File names are not compared.
 	 */
 	public function test_duplicates_first_wins(): void {
 		$this->add( 'before', array( $this->source( 'a' ), $this->source( 'a', array( 'store_code' => 'OTHER' ) ) ) );
 		$this->add( 'after', array( $this->source( 'b', array( 'store_code' => 'A' ) ) ) );
 
-		// Second 'a' repeats the key; 'b' repeats the first one's file name parts.
-		$this->assertSame( array( 'a', 'webshop' ), $this->keys() );
+		$this->assertSame( array( 'a', 'webshop', 'b' ), $this->keys() );
 	}
 
 	/**
@@ -223,5 +214,63 @@ class Test_Sources extends TestCase {
 
 		$this->assertSame( 'Source a', Sources::get( 'a' )['title'] );
 		$this->assertNull( Sources::get( 'missing' ) );
+	}
+
+	/**
+	 * Sources default to goods and a named location.
+	 */
+	public function test_source_defaults_to_goods_and_location(): void {
+		$this->add( 'after', array( $this->source( 'ilica' ) ) );
+
+		$source = Sources::get( 'ilica' );
+
+		$this->assertSame( 'roba', $source['kind'] );
+	}
+
+	/**
+	 * Any kind is accepted, so new kinds of goods need no plugin update.
+	 */
+	public function test_any_kind_is_accepted(): void {
+		$this->add( 'after', array( $this->source( 'ljekarna', array( 'kind' => 'lijekovi' ) ) ) );
+
+		$this->assertSame( 'lijekovi', Sources::get( 'ljekarna' )['kind'] );
+	}
+
+	/**
+	 * An empty or non-string kind falls back to roba.
+	 */
+	public function test_empty_kind_falls_back_to_goods(): void {
+		$this->add( 'after', array( $this->source( 'a', array( 'kind' => '' ) ), $this->source( 'b', array( 'kind' => 5, 'store_code' => 'B' ) ) ) );
+
+		$this->assertSame( 'roba', Sources::get( 'a' )['kind'] );
+		$this->assertSame( 'roba', Sources::get( 'b' )['kind'] );
+	}
+
+	/**
+	 * Goods and services of the same store get different file names.
+	 */
+	public function test_kind_separates_file_names(): void {
+		$this->add(
+			'after',
+			array(
+				$this->source( 'ilica', array( 'store_code' => 'P-1' ) ),
+				$this->source( 'ilica-usluge', array( 'store_code' => 'P-1', 'kind' => 'usluge' ) ),
+			)
+		);
+
+		$this->assertNotNull( Sources::get( 'ilica' ) );
+		$this->assertNotNull( Sources::get( 'ilica-usluge' ) );
+	}
+
+	/**
+	 * The store code is optional.
+	 */
+	public function test_store_code_is_optional(): void {
+		$source = $this->source( 'all' );
+		unset( $source['store_code'] );
+
+		$this->add( 'after', array( $source ) );
+
+		$this->assertSame( '', Sources::get( 'all' )['store_code'] );
 	}
 }

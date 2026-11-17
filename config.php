@@ -21,12 +21,17 @@ defined( 'ABSPATH' ) || exit;
 return array(
 
 	/*
-	 * Feed filename parts, per Odluka 2.4:
-	 * {store_type}_{store_address}_{store_code}_{sequence}_{d.m.Y}_{H-i}.xml
+	 * Feed file name, per Pravilnik NN 132/2026, članak 6:
+	 * {oib}_{store_type}_{store_address}_{store_code}_roba_{sequence}_{GGGGMMDD}_{SSMM}.xml
 	 * Sequence number is automatic. Diacritics are transliterated and spaces
 	 * become hyphens so the name is safe in URLs and on any filesystem.
-	 * An empty store_address falls back to the site domain.
+	 * An empty store_address falls back to the site domain. An empty oib is
+	 * left out of the name; set it (OIB, or matični broj for a sole proprietor).
+	 * All parts are used as given. Underscores become hyphens, since the underscore
+	 * separates the parts. To leave a part out, use the filter below.
+	 * Any part can be changed with the neuralab_anchor_price_filename_parts filter.
 	 */
+	'oib'                 => '',
 	'store_type'          => 'webshop',
 	'store_address'       => '',
 	'store_code'          => 'WS-01',
@@ -49,8 +54,8 @@ return array(
 	// Directory inside wp-content/uploads where feed files are written.
 	'storage_dir'         => 'neuralab-anchor-price',
 
-	// Feed files older than this many days are deleted after each run (law requires 30+).
-	'retention_days'      => 35,
+	// Feed files older than this many days are deleted after each run (NN 132/2026 requires 15 days after replacement).
+	'retention_days'      => 15,
 
 	// Products loaded per query during feed generation and seeding.
 	'batch_size'          => 100,
@@ -92,16 +97,16 @@ return array(
 	 * Columns with no native WooCommerce source are empty by default.
 	 */
 	'feed_fields'         => array(
-		'sifra'                         => 'sku',
-		'barkod'                        => 'gtin',
 		'naziv'                         => 'name',
+		'sifra'                         => 'sku',
 		'marka'                         => 'taxonomy:product_brand',
 		'neto_kolicina'                 => '',
 		'jedinica_mjere'                => '',
-		'jedinicna_cijena'              => '',
 		'maloprodajna_cijena'           => 'price',
 		'posebni_oblik_prodaje'         => 'on_sale',
 		'naziv_posebnog_oblika_prodaje' => 'sale_name',
+		'jedinicna_cijena'              => '',
+		'barkod'                        => 'gtin',
 		'sidrena_cijena'                => 'anchor_price',
 		'datum_sidrene_cijene'          => 'anchor_date',
 	),

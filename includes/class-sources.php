@@ -26,13 +26,17 @@ defined( 'ABSPATH' ) || exit;
  *         'title'         => 'Poslovnica Ilica', // Table heading.
  *         'store_type'    => 'poslovnica',       // File name part and oblik_objekta.
  *         'store_address' => 'Ilica 150 Zagreb', // File name part and adresa_objekta.
- *         'store_code'    => 'PO-01',            // File name part and oznaka_objekta.
+ *         'store_code'    => 'PO-01',            // Optional. File name part and oznaka_objekta.
  *         'items'         => callable,           // Returns an iterable of rows, array<string, string>.
  *         'on_demand'     => false,              // Optional. true: skipped by the daily run, generated only when asked for.
+ *         'kind'          => 'roba',             // Optional. File name part for the kind of list: 'roba' (default), 'usluge' or any other word. Not checked.
  *     )
  */
 final class Sources {
 	const WEBSHOP = 'webshop';
+
+	// Default `kind`. Any other string is accepted, e.g. 'usluge' or a new kind of goods.
+	const KIND_GOODS = 'roba';
 
 	/**
 	 * All valid sources in display order: before, webshop, after.
@@ -40,12 +44,11 @@ final class Sources {
 	 * @param bool $report Report dropped entries (action and debug log). Only the price list run
 	 *                     does; page views and lookups stay quiet so a bad entry can't flood the log.
 	 *
-	 * @return array<int, array{key: string, title: string, store_type: string, store_address: string, store_code: string, items: callable|null, on_demand: bool}>
+	 * @return array<int, array{key: string, title: string, store_type: string, store_address: string, store_code: string, items: callable|null, on_demand: bool, kind: string}>
 	 */
 	public static function all( bool $report = false ): array {
 		$webshop = self::webshop();
 		$keys    = array( self::WEBSHOP => true );
-		$files   = array( self::file_signature( $webshop ) => true );
 
 		/**
 		 * Filter the sources listed before the webshop.
@@ -61,8 +64,8 @@ final class Sources {
 		 */
 		$after = (array) apply_filters( 'neuralab_anchor_price_sources_after_webshop', array() );
 
-		$before = self::validate( $before, $keys, $files, $report );
-		$after  = self::validate( $after, $keys, $files, $report );
+		$before = self::validate( $before, $keys, $report );
+		$after  = self::validate( $after, $keys, $report );
 
 		return array_merge( $before, array( $webshop ), $after );
 	}
@@ -99,6 +102,7 @@ final class Sources {
 			'store_code'    => (string) Config::get( 'store_code' ),
 			'items'         => null,
 			'on_demand'     => false,
+			'kind'          => self::KIND_GOODS,
 		);
 	}
 
@@ -107,12 +111,11 @@ final class Sources {
 	 *
 	 * @param array $entries Entries from a filter.
 	 * @param array $keys    Keys already taken; updated.
-	 * @param array $files   File name signatures already taken; updated.
 	 * @param bool  $report  Report dropped entries.
 	 *
 	 * @return array
 	 */
-	private static function validate( array $entries, array &$keys, array &$files, bool $report ): array {
+	private static function validate( array $entries, array &$keys, bool $report ): array {
 		$valid = array();
 
 		foreach ( $entries as $entry ) {
@@ -129,15 +132,7 @@ final class Sources {
 				continue;
 			}
 
-			$signature = self::file_signature( $source );
-
-			if ( isset( $files[ $signature ] ) ) {
-				self::reject( $entry, 'same store_type, store_address and store_code as another source', $report );
-				continue;
-			}
-
 			$keys[ $source['key'] ] = true;
-			$files[ $signature ]    = true;
 			$valid[]                = $source;
 		}
 
@@ -158,7 +153,7 @@ final class Sources {
 			return null;
 		}
 
-		foreach ( array( 'key', 'title', 'store_type', 'store_code' ) as $field ) {
+		foreach ( array( 'key', 'title', 'store_type' ) as $field ) {
 			if ( ! isset( $entry[ $field ] ) || ! is_string( $entry[ $field ] ) || '' === trim( $entry[ $field ] ) ) {
 				$reason = sprintf( '%s is missing or not a non-empty string', $field );
 				return null;
@@ -185,22 +180,11 @@ final class Sources {
 			'title'         => trim( $entry['title'] ),
 			'store_type'    => trim( $entry['store_type'] ),
 			'store_address' => FeedStorage::get_store_address( isset( $entry['store_address'] ) ? $entry['store_address'] : '' ),
-			'store_code'    => trim( $entry['store_code'] ),
+			'store_code'    => isset( $entry['store_code'] ) && is_string( $entry['store_code'] ) ? trim( $entry['store_code'] ) : '',
 			'items'         => $entry['items'],
 			'on_demand'     => ! empty( $entry['on_demand'] ),
+			'kind'          => isset( $entry['kind'] ) && is_string( $entry['kind'] ) && '' !== trim( $entry['kind'] ) ? trim( $entry['kind'] ) : self::KIND_GOODS,
 		);
-	}
-
-	/**
-	 * What makes a source's file names unique. Two sources with the same
-	 * signature would publish files with the same name.
-	 *
-	 * @param array $source Normalized source.
-	 *
-	 * @return string
-	 */
-	private static function file_signature( array $source ): string {
-		return FeedStorage::filename_signature( $source['store_type'], $source['store_address'], $source['store_code'] );
 	}
 
 	/**

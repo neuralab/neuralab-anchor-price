@@ -11,6 +11,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use NeuralabAnchorPrice\FeedFileWriter;
 use NeuralabAnchorPrice\FeedStorage;
+use NeuralabAnchorPrice\Sources;
 
 class Test_FeedStorage extends TestCase {
 
@@ -36,7 +37,7 @@ class Test_FeedStorage extends TestCase {
 		);
 
 		$this->assertSame(
-			'prodavaonica_Ilica-150-Zagreb_P-01_104_01.10.2026_07-45.xml',
+			'prodavaonica_Ilica-150-Zagreb_P-01_roba_104_20261001_0745.xml',
 			FeedStorage::build_filename( 104, $this->zagreb( '2026-10-01 07:45' ) )
 		);
 	}
@@ -67,8 +68,153 @@ class Test_FeedStorage extends TestCase {
 
 		$parts = explode( '_', FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ) ) );
 
-		$this->assertCount( 6, $parts );
-		$this->assertSame( array( 'web-shop', 'A-B', 'W-1', '001' ), array_slice( $parts, 0, 4 ) );
+		$this->assertCount( 7, $parts );
+		$this->assertSame( array( 'web-shop', 'A-B', 'W-1', 'roba', '001' ), array_slice( $parts, 0, 5 ) );
+	}
+
+	/**
+	 * The OIB leads the name once it is set.
+	 */
+	public function test_filename_starts_with_oib(): void {
+		$this->set_config( array( 'oib' => '12345678901' ) );
+
+		$this->assertSame(
+			'12345678901_webshop_example.org_WS-01_roba_001_20261001_0745.xml',
+			FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ) )
+		);
+	}
+
+	/**
+	 * A source of services says so in the name.
+	 */
+	public function test_filename_has_kind_of_source(): void {
+		$source = array(
+			'store_type'    => 'poslovnica',
+			'store_address' => 'Ilica 1',
+			'store_code'    => 'P-1',
+			'kind'          => 'usluge',
+		);
+
+		$this->assertStringContainsString( '_P-1_usluge_001_', FeedStorage::build_filename( 1, time(), $source ) );
+	}
+
+	/**
+	 * The filter can change, drop and reorder parts, but not the sequence number, even by adding a `sequence` key.
+	 */
+	public function test_filename_parts_filter(): void {
+		$filter = function ( $parts ) {
+			$parts['store_code'] = 'XYZ č';
+			$parts['sequence']   = '999'; // Not a known part: must not reach the name.
+			$parts['date']       = '17.11.2026';
+			unset( $parts['kind'] );
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$name = FeedStorage::build_filename( 5, $this->zagreb( '2026-10-01 07:45' ) );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertSame( 'webshop_example.org_XYZ-c_005_17.11.2026_0745.xml', $name );
+	}
+
+	/**
+	 * The sequence number isn't in the filter's parts, so unsetting it changes nothing.
+	 */
+	public function test_filename_parts_filter_cannot_remove_sequence(): void {
+		$filter = function ( $parts ) {
+			unset( $parts['sequence'] );
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$name = FeedStorage::build_filename( 5, $this->zagreb( '2026-10-01 07:45' ) );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertSame( 'webshop_example.org_WS-01_roba_005_20261001_0745.xml', $name );
+	}
+
+	/**
+	 * A filter that returns a non-string part can't put "Array" in the name.
+	 */
+	public function test_non_scalar_filter_part_is_left_out(): void {
+		$filter = function ( $parts ) {
+			$parts['store_code'] = array( 'x' );
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$name = FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ) );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertSame( 'webshop_example.org_roba_001_20261001_0745.xml', $name );
+	}
+
+	/**
+	 * The OIB can come from the filter, which then counts as set.
+	 */
+	public function test_oib_missing_follows_the_filter(): void {
+		$source = Sources::webshop();
+
+		$this->assertTrue( FeedStorage::parts_lack_oib( FeedStorage::name_parts( time(), $source ) ) );
+
+		$filter = function ( $parts ) {
+			$parts['oib'] = '12345678901';
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$missing = FeedStorage::parts_lack_oib( FeedStorage::name_parts( time(), $source ) );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertFalse( $missing );
+	}
+
+	/**
+	 * A store type is used as given; underscores become hyphens.
+	 */
+	public function test_store_type_is_used_as_given(): void {
+		$this->set_config(
+			array(
+				'oib'        => '12345678901',
+				'store_type' => 'ZA_SVA_PRODAJNA_MJESTA',
+			)
+		);
+
+		$this->assertSame(
+			'12345678901_ZA-SVA-PRODAJNA-MJESTA_example.org_WS-01_roba_002_20261001_0745.xml',
+			FeedStorage::build_filename( 2, $this->zagreb( '2026-10-01 07:45' ) )
+		);
+	}
+
+	/**
+	 * Address and code can be left out with the filter.
+	 */
+	public function test_filter_can_leave_out_address_and_code(): void {
+		$filter = function ( $parts ) {
+			unset( $parts['store_address'], $parts['store_code'] );
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$name = FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ) );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertSame( 'webshop_roba_001_20261001_0745.xml', $name );
 	}
 
 	/**
@@ -123,9 +269,9 @@ class Test_FeedStorage extends TestCase {
 	public function test_resolve_rejects_unknown_and_traversal(): void {
 		$dir = FeedStorage::get_dir_path();
 		wp_mkdir_p( $dir );
-		file_put_contents( $dir . '/webshop_a_b_001_01.10.2026_07-45.xml', '<cjenik/>' );
+		file_put_contents( $dir . '/webshop_a_b_001_20261001_0745.xml', '<cjenik/>' );
 
-		$this->assertSame( $dir . '/webshop_a_b_001_01.10.2026_07-45.xml', FeedStorage::resolve( 'webshop_a_b_001_01.10.2026_07-45.xml' ) );
+		$this->assertSame( $dir . '/webshop_a_b_001_20261001_0745.xml', FeedStorage::resolve( 'webshop_a_b_001_20261001_0745.xml' ) );
 
 		foreach ( array( 'nope.xml', '../wp-config.php', '../../../wp-config.xml', 'index.php', '' ) as $bad ) {
 			$this->assertNull( FeedStorage::resolve( $bad ), $bad );
@@ -136,14 +282,14 @@ class Test_FeedStorage extends TestCase {
 	 * Pruning deletes files older than retention_days and keeps newer ones.
 	 */
 	public function test_prune_respects_retention(): void {
-		$this->set_config( array( 'retention_days' => 35 ) );
+		$this->set_config( array( 'retention_days' => 20 ) );
 
 		$dir = FeedStorage::get_dir_path();
 		wp_mkdir_p( $dir );
 
 		$files = array(
-			'old.xml'    => time() - 40 * DAY_IN_SECONDS,
-			'recent.xml' => time() - 30 * DAY_IN_SECONDS,
+			'old.xml'    => time() - 25 * DAY_IN_SECONDS,
+			'recent.xml' => time() - 15 * DAY_IN_SECONDS,
 			'today.xml'  => time(),
 		);
 
@@ -157,15 +303,15 @@ class Test_FeedStorage extends TestCase {
 	}
 
 	/**
-	 * Retention can never go below the legal 30 days, even if misconfigured.
+	 * Retention can never go below the legal 15 days, even if misconfigured.
 	 */
-	public function test_prune_never_goes_below_30_days(): void {
+	public function test_prune_never_goes_below_15_days(): void {
 		$this->set_config( array( 'retention_days' => 1 ) );
 
 		$dir = FeedStorage::get_dir_path();
 		wp_mkdir_p( $dir );
 		file_put_contents( "$dir/a.xml", '<cjenik/>' );
-		touch( "$dir/a.xml", time() - 20 * DAY_IN_SECONDS );
+		touch( "$dir/a.xml", time() - 10 * DAY_IN_SECONDS );
 
 		$this->assertSame( 0, FeedStorage::prune() );
 	}
@@ -175,13 +321,14 @@ class Test_FeedStorage extends TestCase {
 	 */
 	public function test_filename_uses_source_parameters(): void {
 		$source = array(
-			'store_type'    => 'usluge',
+			'store_type'    => 'poslovnica',
 			'store_address' => 'Ilica 150 Zagreb',
 			'store_code'    => 'U-02',
+			'kind'          => 'usluge',
 		);
 
 		$this->assertSame(
-			'usluge_Ilica-150-Zagreb_U-02_003_01.10.2026_07-45.xml',
+			'poslovnica_Ilica-150-Zagreb_U-02_usluge_003_20261001_0745.xml',
 			FeedStorage::build_filename( 3, $this->zagreb( '2026-10-01 07:45' ), $source )
 		);
 	}

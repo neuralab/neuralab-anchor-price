@@ -301,7 +301,7 @@ class Test_FeedGenerator extends TestCase {
 		$this->assertIsArray( $result );
 		$this->assertSame( 'Title ilica', $result['title'] );
 		$this->assertSame( 2, $result['rows'] );
-		$this->assertStringStartsWith( 'poslovnica_Ilica-150-Zagreb_ILICA_001_', $result['file'] );
+		$this->assertStringStartsWith( 'poslovnica_Ilica-150-Zagreb_ILICA_roba_001_', $result['file'] );
 
 		$xml = simplexml_load_file( FeedStorage::get_dir_path( 'ilica' ) . '/' . $result['file'] );
 
@@ -314,6 +314,26 @@ class Test_FeedGenerator extends TestCase {
 		$this->assertSame( 'Brijanje & njega', (string) $xml->proizvod[1]->naziv );
 		$this->assertSame( '8', (string) $xml->proizvod[1]->maloprodajna_cijena );
 		$this->assertSame( 2, FeedStorage::next_sequence( 'ilica' ) );
+	}
+
+	/**
+	 * The name filter runs once per source per run, not once for the name and again for the OIB check.
+	 */
+	public function test_name_filter_runs_once_per_source(): void {
+		$calls  = 0;
+		$filter = function ( $parts ) use ( &$calls ) {
+			++$calls;
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		( new FeedGenerator() )->generate();
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertSame( 1, $calls );
 	}
 
 	/**
