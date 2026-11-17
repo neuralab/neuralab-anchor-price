@@ -282,14 +282,14 @@ class Test_FeedStorage extends TestCase {
 	 * Pruning deletes files older than retention_days and keeps newer ones.
 	 */
 	public function test_prune_respects_retention(): void {
-		$this->set_config( array( 'retention_days' => 35 ) );
+		$this->set_config( array( 'retention_days' => 20 ) );
 
 		$dir = FeedStorage::get_dir_path();
 		wp_mkdir_p( $dir );
 
 		$files = array(
-			'old.xml'    => time() - 40 * DAY_IN_SECONDS,
-			'recent.xml' => time() - 30 * DAY_IN_SECONDS,
+			'old.xml'    => time() - 25 * DAY_IN_SECONDS,
+			'recent.xml' => time() - 15 * DAY_IN_SECONDS,
 			'today.xml'  => time(),
 		);
 
@@ -303,15 +303,15 @@ class Test_FeedStorage extends TestCase {
 	}
 
 	/**
-	 * Retention can never go below the legal 30 days, even if misconfigured.
+	 * Retention can never go below the legal 15 days, even if misconfigured.
 	 */
-	public function test_prune_never_goes_below_30_days(): void {
+	public function test_prune_never_goes_below_15_days(): void {
 		$this->set_config( array( 'retention_days' => 1 ) );
 
 		$dir = FeedStorage::get_dir_path();
 		wp_mkdir_p( $dir );
 		file_put_contents( "$dir/a.xml", '<cjenik/>' );
-		touch( "$dir/a.xml", time() - 20 * DAY_IN_SECONDS );
+		touch( "$dir/a.xml", time() - 10 * DAY_IN_SECONDS );
 
 		$this->assertSame( 0, FeedStorage::prune() );
 	}

@@ -315,7 +315,7 @@ final class FeedStorage {
 	 * @return int Number of deleted files.
 	 */
 	public static function prune( string $source = Sources::WEBSHOP ): int {
-		$cutoff  = time() - max( 30, (int) Config::get( 'retention_days' ) ) * DAY_IN_SECONDS;
+		$cutoff  = time() - max( 15, (int) Config::get( 'retention_days' ) ) * DAY_IN_SECONDS;
 		$deleted = 0;
 
 		foreach ( self::list_files( $source ) as $file ) {
