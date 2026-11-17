@@ -301,7 +301,7 @@ class Test_FeedGenerator extends TestCase {
 		$this->assertIsArray( $result );
 		$this->assertSame( 'Title ilica', $result['title'] );
 		$this->assertSame( 2, $result['rows'] );
-		$this->assertStringStartsWith( 'poslovnica_Ilica-150-Zagreb_ILICA_001_', $result['file'] );
+		$this->assertStringStartsWith( 'poslovnica_Ilica-150-Zagreb_ILICA_roba_001_', $result['file'] );
 
 		$xml = simplexml_load_file( FeedStorage::get_dir_path( 'ilica' ) . '/' . $result['file'] );
 

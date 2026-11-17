@@ -21,12 +21,17 @@ defined( 'ABSPATH' ) || exit;
 return array(
 
 	/*
-	 * Feed filename parts, per Odluka 2.4:
-	 * {store_type}_{store_address}_{store_code}_{sequence}_{d.m.Y}_{H-i}.xml
+	 * Feed file name, per Pravilnik NN 132/2026, članak 6:
+	 * {oib}_{store_type}_{store_address}_{store_code}_roba_{sequence}_{GGGGMMDD}_{SSMM}.xml
 	 * Sequence number is automatic. Diacritics are transliterated and spaces
 	 * become hyphens so the name is safe in URLs and on any filesystem.
-	 * An empty store_address falls back to the site domain.
+	 * An empty store_address falls back to the site domain. An empty oib is
+	 * left out of the name; set it (OIB, or matični broj for a sole proprietor).
+	 * One list for all sales locations: set store_type to ZA_SVA_PRODAJNA_MJESTA.
+	 * Address and code are then left out of the name.
+	 * Any part can be changed with the neuralab_anchor_price_filename_parts filter.
 	 */
+	'oib'                 => '',
 	'store_type'          => 'webshop',
 	'store_address'       => '',
 	'store_code'          => 'WS-01',

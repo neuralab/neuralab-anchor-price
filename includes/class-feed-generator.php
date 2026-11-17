@@ -83,7 +83,7 @@ final class FeedGenerator {
 	 * @return array|WP_Error `migrated` (legacy files moved), `skipped` (keys of on-demand sources a full run
 	 *                        left out), `idle_pruned` (old files of sources that did not run, whether skipped or
 	 *                        no longer registered; only on a full run) and `sources`: per source key, either an
-	 *                        array with `title`, `file`, `url`, `rows`, `missing_anchor`, `pruned`, or a WP_Error.
+	 *                        array with `title`, `file`, `url`, `rows`, `missing_anchor`, `pruned`, `oib_missing`, or a WP_Error.
 	 *                        WP_Error when the run could not start at all.
 	 */
 	public function generate( ?callable $on_page = null, string $only = '' ) {
@@ -167,10 +167,15 @@ final class FeedGenerator {
 	 * @return array|WP_Error
 	 */
 	private function run( array $source, ?callable $on_page ) {
-		$key       = $source['key'];
-		$timestamp = time();
-		$sequence  = FeedStorage::next_sequence( $key );
-		$filename  = FeedStorage::build_filename( $sequence, $timestamp, $source );
+		$key         = $source['key'];
+		$timestamp   = time();
+		$sequence    = FeedStorage::next_sequence( $key );
+		$filename    = FeedStorage::build_filename( $sequence, $timestamp, $source );
+		$oib_missing = FeedStorage::oib_missing( $source, $timestamp );
+
+		if ( $oib_missing ) {
+			DebugLog::write( sprintf( 'source "%s": no OIB in the file name (config key oib).', $key ) );
+		}
 
 		$this->missing = 0;
 		$this->writer->set_source( $key );
@@ -245,6 +250,7 @@ final class FeedGenerator {
 			'rows'           => $rows,
 			'missing_anchor' => $this->missing,
 			'pruned'         => FeedStorage::prune( $key ),
+			'oib_missing'    => $oib_missing,
 		);
 	}
 

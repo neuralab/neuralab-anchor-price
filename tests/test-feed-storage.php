@@ -11,6 +11,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use NeuralabAnchorPrice\FeedFileWriter;
 use NeuralabAnchorPrice\FeedStorage;
+use NeuralabAnchorPrice\Sources;
 
 class Test_FeedStorage extends TestCase {
 
@@ -36,7 +37,7 @@ class Test_FeedStorage extends TestCase {
 		);
 
 		$this->assertSame(
-			'prodavaonica_Ilica-150-Zagreb_P-01_104_20261001_0745.xml',
+			'prodavaonica_Ilica-150-Zagreb_P-01_roba_104_20261001_0745.xml',
 			FeedStorage::build_filename( 104, $this->zagreb( '2026-10-01 07:45' ) )
 		);
 	}
@@ -67,8 +68,169 @@ class Test_FeedStorage extends TestCase {
 
 		$parts = explode( '_', FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ) ) );
 
-		$this->assertCount( 6, $parts );
-		$this->assertSame( array( 'web-shop', 'A-B', 'W-1', '001' ), array_slice( $parts, 0, 4 ) );
+		$this->assertCount( 7, $parts );
+		$this->assertSame( array( 'web-shop', 'A-B', 'W-1', 'roba', '001' ), array_slice( $parts, 0, 5 ) );
+	}
+
+	/**
+	 * The OIB leads the name once it is set.
+	 */
+	public function test_filename_starts_with_oib(): void {
+		$this->set_config( array( 'oib' => '12345678901' ) );
+
+		$this->assertSame(
+			'12345678901_webshop_example.org_WS-01_roba_001_20261001_0745.xml',
+			FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ) )
+		);
+	}
+
+	/**
+	 * A source of services says so in the name.
+	 */
+	public function test_filename_has_kind_of_source(): void {
+		$source = array(
+			'store_type'    => 'poslovnica',
+			'store_address' => 'Ilica 1',
+			'store_code'    => 'P-1',
+			'kind'          => 'usluge',
+		);
+
+		$this->assertStringContainsString( '_P-1_usluge_001_', FeedStorage::build_filename( 1, time(), $source ) );
+	}
+
+	/**
+	 * A store type of ZA_SVA_PRODAJNA_MJESTA leaves address and code out of the name.
+	 */
+	public function test_filename_for_all_locations(): void {
+		$this->set_config(
+			array(
+				'oib'        => '12345678901',
+				'store_type' => 'ZA_SVA_PRODAJNA_MJESTA',
+			)
+		);
+
+		$this->assertSame(
+			'12345678901_ZA_SVA_PRODAJNA_MJESTA_roba_002_20261001_0745.xml',
+			FeedStorage::build_filename( 2, $this->zagreb( '2026-10-01 07:45' ) )
+		);
+	}
+
+	/**
+	 * The filter can change, drop and reorder parts, but not the sequence number, even by adding a `sequence` key.
+	 */
+	public function test_filename_parts_filter(): void {
+		$filter = function ( $parts ) {
+			$parts['store_code'] = 'XYZ č';
+			$parts['sequence']   = '999'; // Not a known part: must not reach the name.
+			$parts['date']       = '17.11.2026';
+			unset( $parts['kind'] );
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$name = FeedStorage::build_filename( 5, $this->zagreb( '2026-10-01 07:45' ) );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertSame( 'webshop_example.org_XYZ-c_005_17.11.2026_0745.xml', $name );
+	}
+
+	/**
+	 * The sequence number isn't in the filter's parts, so unsetting it changes nothing.
+	 */
+	public function test_filename_parts_filter_cannot_remove_sequence(): void {
+		$filter = function ( $parts ) {
+			unset( $parts['sequence'] );
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$name = FeedStorage::build_filename( 5, $this->zagreb( '2026-10-01 07:45' ) );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertSame( 'webshop_example.org_WS-01_roba_005_20261001_0745.xml', $name );
+	}
+
+	/**
+	 * The all-locations token keeps its underscores when the filter sets it.
+	 */
+	public function test_all_locations_token_survives_filter(): void {
+		$filter = function ( $parts ) {
+			$parts['store_type'] = 'ZA_SVA_PRODAJNA_MJESTA';
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$name = FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ) );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertStringContainsString( 'ZA_SVA_PRODAJNA_MJESTA_', $name );
+	}
+
+	/**
+	 * The token is recognised with surrounding whitespace and in any case, and written canonically.
+	 */
+	public function test_all_locations_token_is_matched_loosely(): void {
+		$source = array(
+			'store_type'    => ' za_sva_prodajna_mjesta ',
+			'store_address' => 'Ilica 1',
+			'store_code'    => 'P-1',
+		);
+
+		$this->assertSame(
+			'ZA_SVA_PRODAJNA_MJESTA_roba_001_20261001_0745.xml',
+			FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ), $source )
+		);
+	}
+
+	/**
+	 * A filter that returns a non-string part can't put "Array" in the name.
+	 */
+	public function test_non_scalar_filter_part_is_left_out(): void {
+		$filter = function ( $parts ) {
+			$parts['store_code'] = array( 'x' );
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$name = FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ) );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertSame( 'webshop_example.org_roba_001_20261001_0745.xml', $name );
+	}
+
+	/**
+	 * The OIB can come from the filter, which then counts as set.
+	 */
+	public function test_oib_missing_follows_the_filter(): void {
+		$source = Sources::webshop();
+
+		$this->assertTrue( FeedStorage::oib_missing( $source, time() ) );
+
+		$filter = function ( $parts ) {
+			$parts['oib'] = '12345678901';
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$missing = FeedStorage::oib_missing( $source, time() );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertFalse( $missing );
 	}
 
 	/**
@@ -175,13 +337,14 @@ class Test_FeedStorage extends TestCase {
 	 */
 	public function test_filename_uses_source_parameters(): void {
 		$source = array(
-			'store_type'    => 'usluge',
+			'store_type'    => 'poslovnica',
 			'store_address' => 'Ilica 150 Zagreb',
 			'store_code'    => 'U-02',
+			'kind'          => 'usluge',
 		);
 
 		$this->assertSame(
-			'usluge_Ilica-150-Zagreb_U-02_003_20261001_0745.xml',
+			'poslovnica_Ilica-150-Zagreb_U-02_usluge_003_20261001_0745.xml',
 			FeedStorage::build_filename( 3, $this->zagreb( '2026-10-01 07:45' ), $source )
 		);
 	}

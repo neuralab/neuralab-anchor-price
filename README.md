@@ -109,9 +109,27 @@ Run it daily from the site user's crontab (`crontab -e`, not root's), before 08:
 - **`wp` path:** cron has a minimal `PATH`; use the full path from `which wp`.
 - **Check it ran** the next morning: `wp --url=https://example.com option get nap_feed_sequence` shows the last published number, or open `/cjenik/`.
 
-- Files are named per the regulation, e.g. `webshop_Ilica-150-Zagreb_P-01_104_20261001_0745.xml`, and stored in `wp-content/uploads/neuralab-anchor-price/{source}/` (`webshop/` for the webshop).
+- Files are named per Pravilnik NN 132/2026, e.g. `12345678901_webshop_Ilica-150-Zagreb_WS-01_roba_104_20261001_0745.xml` ([details](#file-names)), and stored in `wp-content/uploads/neuralab-anchor-price/{source}/` (`webshop/` for the webshop).
 - `/cjenik/` is an HTML page with one titled table of archived files per source; each file is at `/cjenik/{file}.xml`, whatever its source.
 - If a run reports "already being generated" and nothing is running, clear the lock with `wp option delete nap_feed_lock`.
+
+### File names
+
+`{oib}_{store_type}_{store_address}_{store_code}_{roba|usluge}_{sequence}_{GGGGMMDD}_{SSMM}.xml`, in the site's time zone.
+
+- **`oib`:** the trader's OIB (matični broj for a sole proprietor). Set it in config. While it is empty the part is left out and `feed generate` warns. The plugin doesn't validate the value.
+- **`kind`:** `roba` for the webshop. An [additional source](#additional-price-lists) can set `'kind'` to `usluge` or any other word (e.g. a new kind of goods). The value isn't checked, so a typo ends up in the file name; an empty value means `roba`.
+- **All sales locations:** a trader with one price list for all locations sets `store_type` to `ZA_SVA_PRODAJNA_MJESTA`: `$config['store_type'] = 'ZA_SVA_PRODAJNA_MJESTA';` for the webshop, or `'store_type'` on a source. The name then has no address or code.
+- **Any part** can be changed with `neuralab_anchor_price_filename_parts`. Parts are keyed `oib`, `store_type`, `store_address`, `store_code`, then `kind`, `date`, `time`. Return them in the order they should appear; empty ones are dropped. The sequence number is not in the filter: the plugin always puts it before `date`. The filter also receives the source, so a source can get its own OIB.
+- **No checks:** `kind`, the OIB and the other parts are used as given, only made safe for a file name. Keeping the name within the regulation is up to the developer or client. File names aren't compared between sources; each source has its own sequence number and subfolder.
+- **After an upgrade** old files keep the old name until they pass `retention_days`, and the sequence continues from the old counter.
+
+```php
+add_filter( 'neuralab_anchor_price_filename_parts', function ( $parts, $source, $timestamp ) {
+	$parts['store_code'] = 'WS-02';
+	return $parts;
+}, 10, 3 );
+```
 
 ### Sequence number
 
@@ -136,7 +154,8 @@ add_filter( 'neuralab_anchor_price_sources_after_webshop', function ( $sources )
 		'title'         => 'Poslovnica Ilica', // table heading on /cjenik/
 		'store_type'    => 'poslovnica',       // file name part 1 and root attribute oblik_objekta
 		'store_address' => 'Ilica 150 Zagreb', // part 2 and adresa_objekta; empty = site domain
-		'store_code'    => 'PO-01',            // part 3 and oznaka_objekta
+		'store_code'    => 'PO-01',            // part 3 and oznaka_objekta; optional
+		// 'kind'          => 'usluge',        // optional: file name part, 'roba' by default; 'usluge' or any other word
 		'items'         => function () {
 			// Return or yield rows. A row is one product: XML element name => value.
 			yield array(
@@ -160,7 +179,7 @@ add_filter( 'neuralab_anchor_price_sources_after_webshop', function ( $sources )
   The plugin doesn't know what triggers the run or where the input comes from. Whatever calls `generate()` can set the input first (for example a file path the `items` callable reads), because both run in the same request. The source's table still shows, and the daily run still deletes its old files after `retention_days`.
 - **Root attributes** `oblik_objekta`, `adresa_objekta`, `oznaka_objekta` come from the source. `broj_pohrane` (sequence) and `vrijeme` are set by the plugin.
 - **`items` runs only in `feed generate`**, never when `/cjenik/` is viewed. Run `feed generate` once after adding a source; until then its table shows "Još nema objavljenih cjenika.".
-- **A source is dropped** (and reported by `feed generate` with the `neuralab_anchor_price_source_rejected` action, plus the debug log when `WP_DEBUG_LOG` is on; page views don't report) if it is not an array, lacks `key`, `title`, `store_type`, `store_code` or a callable `items`, has a key that isn't a lowercase slug of at most 64 characters, repeats a key, uses `webshop` as key, or would produce the same file name parts as another source or the webshop.
+- **A source is dropped** (and reported by `feed generate` with the `neuralab_anchor_price_source_rejected` action, plus the debug log when `WP_DEBUG_LOG` is on; page views don't report) if it is not an array, lacks `key`, `title`, `store_type` or a callable `items`, has a key that isn't a lowercase slug of at most 64 characters, repeats a key, uses `webshop` as key.
 - **If `items` throws**, returns something that isn't rows, or returns rows with inconsistent columns, that source is skipped for the run (no partial file, no sequence number used) and the other sources are published.
 - **If `items` returns no rows,** an empty price list is still published (better than none). `feed generate` warns about it, and with `WP_DEBUG_LOG` on it is also written to the debug log. Under cron with output discarded, only the log shows it.
 - **Archive:** old files stay reachable at `/cjenik/{file}.xml` after a source is removed, but the source's table no longer shows. A full `feed generate` run deletes them once they pass `retention_days`.
@@ -174,7 +193,8 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 
 | Key | Default | Description |
 |---|---|---|
-| `store_type` | `webshop` | File name part 1 (webshop; [additional sources](#additional-price-lists) set their own) |
+| `oib` | empty | OIB for the file name; empty leaves the part out |
+| `store_type` | `webshop` | File name part 1; `ZA_SVA_PRODAJNA_MJESTA` for one list for all locations (see [File names](#file-names)) (webshop; [additional sources](#additional-price-lists) set their own) |
 | `store_address` | site domain | File name part 2 |
 | `store_code` | `WS-01` | File name part 3 |
 | `webshop_title` | `Webshop` | Heading of the webshop's table on `/cjenik/` |

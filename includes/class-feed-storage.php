@@ -24,6 +24,9 @@ defined( 'ABSPATH' ) || exit;
 final class FeedStorage {
 	const SEQUENCE_OPTION = 'nap_feed_sequence';
 
+	// File name part of a price list that covers every sales location (članak 6, stavak 4).
+	const ALL_LOCATIONS = 'ZA_SVA_PRODAJNA_MJESTA';
+
 	// Keeps `nap_feed_sequence_{key}` inside WordPress's 191-character option name limit and the key a sane folder name.
 	const MAX_KEY_LENGTH = 64;
 
@@ -91,42 +94,162 @@ final class FeedStorage {
 	}
 
 	/**
-	 * Build the file name required by Odluka 2.4:
-	 * {type}_{address}_{code}_{sequence}_{GGGGMMDD}_{SSMM}.xml
+	 * Build the file name required by Pravilnik NN 132/2026, članak 6:
+	 * {OIB}_{type}_{address}_{code}_{roba|usluge}_{sequence}_{GGGGMMDD}_{SSMM}.xml
 	 *
-	 * Date and time are in the site's time zone, e.g. 20261001_0745.
+	 * The OIB part is left out while no OIB is set. A source whose `store_type` is
+	 * ZA_SVA_PRODAJNA_MJESTA (one list for all sales locations) has no address or
+	 * code in the name. Date and time are in the site's time zone, e.g. 20261001_0745.
 	 *
 	 * @param int        $sequence  Sequence number (broj pohrane).
 	 * @param int        $timestamp Unix timestamp of the run.
-	 * @param array|null $source    Source with `store_type`, `store_address` and `store_code`; null for the webshop.
+	 * @param array|null $source    Source with `store_type`, `store_address`, `store_code`, and optionally `kind`; null for the webshop.
 	 *
 	 * @return string
 	 */
 	public static function build_filename( int $sequence, int $timestamp, ?array $source = null ): string {
 		$source = is_null( $source ) ? Sources::webshop() : $source;
-		$parts  = array(
-			self::filename_part( $source['store_type'] ),
-			self::filename_part( self::get_store_address( $source['store_address'] ) ),
-			self::filename_part( $source['store_code'] ),
-			str_pad( (string) $sequence, 3, '0', STR_PAD_LEFT ),
-			wp_date( 'Ymd', $timestamp ),
-			wp_date( 'Hi', $timestamp ),
-		);
 
-		return implode( '_', $parts ) . '.xml';
+		return self::join_parts( self::ordered_parts( $sequence, $timestamp, $source ) ) . '.xml';
 	}
 
 	/**
-	 * What makes file names unique: the three name parts, as they appear in the name.
+	 * Whether a store type is the all-locations token (članak 6, stavak 4).
 	 *
-	 * @param string $type    Store type.
-	 * @param string $address Store address.
-	 * @param string $code    Store code.
+	 * @param string $store_type Store type.
+	 *
+	 * @return bool
+	 */
+	public static function is_all_locations( string $store_type ): bool {
+		return self::ALL_LOCATIONS === strtoupper( trim( $store_type ) );
+	}
+
+	/**
+	 * Whether a source's file name would have no OIB, after the name filter.
+	 *
+	 * @param array $source    Source.
+	 * @param int   $timestamp Unix timestamp of the run.
+	 *
+	 * @return bool
+	 */
+	public static function oib_missing( array $source, int $timestamp ): bool {
+		$parts = self::filtered_parts( $timestamp, $source );
+
+		return ! isset( $parts['oib'] ) || ! is_scalar( $parts['oib'] ) || '' === self::filename_part( (string) $parts['oib'] );
+	}
+
+	/**
+	 * The file name parts in their final order, with the sequence number before the date.
+	 *
+	 * @param int   $sequence  Sequence number.
+	 * @param int   $timestamp Unix timestamp of the run.
+	 * @param array $source    Source.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function ordered_parts( int $sequence, int $timestamp, array $source ): array {
+		$padded  = str_pad( (string) $sequence, 3, '0', STR_PAD_LEFT );
+		$parts   = self::filtered_parts( $timestamp, $source );
+		$ordered = array();
+
+		foreach ( $parts as $name => $value ) {
+			if ( 'date' === $name ) {
+				$ordered['sequence'] = $padded;
+			}
+
+			$ordered[ $name ] = $value;
+		}
+
+		if ( ! isset( $ordered['sequence'] ) ) {
+			$ordered['sequence'] = $padded;
+		}
+
+		return $ordered;
+	}
+
+	/**
+	 * Join parts into a name: each made safe for a file name, empty and non-scalar ones dropped.
+	 *
+	 * @param array<string, mixed> $parts Parts in order.
 	 *
 	 * @return string
 	 */
-	public static function filename_signature( string $type, string $address, string $code ): string {
-		return strtolower( implode( '_', array( self::filename_part( $type ), self::filename_part( self::get_store_address( $address ) ), self::filename_part( $code ) ) ) );
+	private static function join_parts( array $parts ): string {
+		$clean = array();
+
+		foreach ( $parts as $name => $value ) {
+			if ( ! is_scalar( $value ) ) {
+				DebugLog::write( sprintf( 'file name part "%s" is not a string and was left out.', $name ) );
+				continue;
+			}
+
+			$value = (string) $value;
+			$all   = self::is_all_locations( $value );
+			$value = self::filename_part( $all ? self::ALL_LOCATIONS : $value, $all );
+
+			if ( '' !== $value ) {
+				$clean[] = $value;
+			}
+		}
+
+		return implode( '_', $clean );
+	}
+
+	/**
+	 * The parts after the name filter. The sequence number isn't one of them.
+	 *
+	 * @param int   $timestamp Unix timestamp of the run.
+	 * @param array $source    Source.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function filtered_parts( int $timestamp, array $source ): array {
+		$parts = self::filename_parts( $timestamp, $source );
+
+		/**
+		 * Filter the parts of a feed file name, in order. Parts are joined with an
+		 * underscore after being made safe for a file name; empty and non-string
+		 * ones are dropped. The sequence number (broj pohrane) is not part of it:
+		 * the plugin puts it before `date` afterwards.
+		 *
+		 * @param array<string, string> $parts     Keyed parts: `oib`, `store_type`, `store_address`,
+		 *                                         `store_code`, then `kind`, `date`, `time`.
+		 * @param array                 $source    The source the file is for.
+		 * @param int                   $timestamp Unix timestamp of the run.
+		 */
+		$filtered = apply_filters( 'neuralab_anchor_price_filename_parts', $parts, $source, $timestamp );
+		$parts    = is_array( $filtered ) ? $filtered : $parts;
+
+		unset( $parts['sequence'] );
+
+		return $parts;
+	}
+
+	/**
+	 * The file name parts before the filter, in order.
+	 *
+	 * @param int   $timestamp Unix timestamp of the run.
+	 * @param array $source    Source.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function filename_parts( int $timestamp, array $source ): array {
+		$parts = array( 'oib' => (string) Config::get( 'oib' ) );
+
+		// One list for all sales locations: the type says so and stands for address and code too.
+		if ( self::is_all_locations( (string) $source['store_type'] ) ) {
+			$parts['store_type'] = self::ALL_LOCATIONS;
+		} else {
+			$parts['store_type']    = (string) $source['store_type'];
+			$parts['store_address'] = self::get_store_address( $source['store_address'] );
+			$parts['store_code']    = (string) $source['store_code'];
+		}
+
+		$parts['kind'] = isset( $source['kind'] ) ? (string) $source['kind'] : Sources::KIND_GOODS;
+		$parts['date'] = wp_date( 'Ymd', $timestamp );
+		$parts['time'] = wp_date( 'Hi', $timestamp );
+
+		return $parts;
 	}
 
 	/**
@@ -323,13 +446,14 @@ final class FeedStorage {
 	/**
 	 * Make a value safe for a file name without dropping information.
 	 *
-	 * @param string $value Raw value.
+	 * @param string $value           Raw value.
+	 * @param bool   $keep_underscore Keep underscores, for the all-locations token.
 	 *
 	 * @return string
 	 */
-	private static function filename_part( string $value ): string {
+	private static function filename_part( string $value, bool $keep_underscore = false ): string {
 		$value = remove_accents( trim( $value ) );
-		$value = (string) preg_replace( '/[^A-Za-z0-9.-]+/', '-', $value );
+		$value = (string) preg_replace( $keep_underscore ? '/[^A-Za-z0-9._-]+/' : '/[^A-Za-z0-9.-]+/', '-', $value );
 
 		return trim( (string) preg_replace( '/-{2,}/', '-', $value ), '-.' );
 	}

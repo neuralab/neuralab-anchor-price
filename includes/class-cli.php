@@ -254,6 +254,10 @@ final class Cli {
 				WP_CLI::warning( sprintf( '%s: the price list is empty.', $key ) );
 			}
 
+			if ( $source['oib_missing'] ) {
+				WP_CLI::warning( sprintf( '%s: the file name has no OIB, which the regulation requires (config key oib).', $key ) );
+			}
+
 			if ( $source['missing_anchor'] > 0 ) {
 				WP_CLI::warning( sprintf( '%s: %d rows have no anchor price.', $key, $source['missing_anchor'] ) );
 			}
