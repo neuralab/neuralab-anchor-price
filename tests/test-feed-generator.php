@@ -317,6 +317,26 @@ class Test_FeedGenerator extends TestCase {
 	}
 
 	/**
+	 * The name filter runs once per source per run, not once for the name and again for the OIB check.
+	 */
+	public function test_name_filter_runs_once_per_source(): void {
+		$calls  = 0;
+		$filter = function ( $parts ) use ( &$calls ) {
+			++$calls;
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		( new FeedGenerator() )->generate();
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertSame( 1, $calls );
+	}
+
+	/**
 	 * Results come in display order; every source gets a file.
 	 */
 	public function test_all_sources_in_order(): void {

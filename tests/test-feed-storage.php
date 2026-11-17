@@ -99,23 +99,6 @@ class Test_FeedStorage extends TestCase {
 	}
 
 	/**
-	 * A store type of ZA_SVA_PRODAJNA_MJESTA leaves address and code out of the name.
-	 */
-	public function test_filename_for_all_locations(): void {
-		$this->set_config(
-			array(
-				'oib'        => '12345678901',
-				'store_type' => 'ZA_SVA_PRODAJNA_MJESTA',
-			)
-		);
-
-		$this->assertSame(
-			'12345678901_ZA_SVA_PRODAJNA_MJESTA_roba_002_20261001_0745.xml',
-			FeedStorage::build_filename( 2, $this->zagreb( '2026-10-01 07:45' ) )
-		);
-	}
-
-	/**
 	 * The filter can change, drop and reorder parts, but not the sequence number, even by adding a `sequence` key.
 	 */
 	public function test_filename_parts_filter(): void {
@@ -157,41 +140,6 @@ class Test_FeedStorage extends TestCase {
 	}
 
 	/**
-	 * The all-locations token keeps its underscores when the filter sets it.
-	 */
-	public function test_all_locations_token_survives_filter(): void {
-		$filter = function ( $parts ) {
-			$parts['store_type'] = 'ZA_SVA_PRODAJNA_MJESTA';
-
-			return $parts;
-		};
-
-		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
-
-		$name = FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ) );
-
-		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
-
-		$this->assertStringContainsString( 'ZA_SVA_PRODAJNA_MJESTA_', $name );
-	}
-
-	/**
-	 * The token is recognised with surrounding whitespace and in any case, and written canonically.
-	 */
-	public function test_all_locations_token_is_matched_loosely(): void {
-		$source = array(
-			'store_type'    => ' za_sva_prodajna_mjesta ',
-			'store_address' => 'Ilica 1',
-			'store_code'    => 'P-1',
-		);
-
-		$this->assertSame(
-			'ZA_SVA_PRODAJNA_MJESTA_roba_001_20261001_0745.xml',
-			FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ), $source )
-		);
-	}
-
-	/**
 	 * A filter that returns a non-string part can't put "Array" in the name.
 	 */
 	public function test_non_scalar_filter_part_is_left_out(): void {
@@ -216,7 +164,7 @@ class Test_FeedStorage extends TestCase {
 	public function test_oib_missing_follows_the_filter(): void {
 		$source = Sources::webshop();
 
-		$this->assertTrue( FeedStorage::oib_missing( $source, time() ) );
+		$this->assertTrue( FeedStorage::parts_lack_oib( FeedStorage::name_parts( time(), $source ) ) );
 
 		$filter = function ( $parts ) {
 			$parts['oib'] = '12345678901';
@@ -226,11 +174,47 @@ class Test_FeedStorage extends TestCase {
 
 		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
 
-		$missing = FeedStorage::oib_missing( $source, time() );
+		$missing = FeedStorage::parts_lack_oib( FeedStorage::name_parts( time(), $source ) );
 
 		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
 
 		$this->assertFalse( $missing );
+	}
+
+	/**
+	 * A store type is used as given; underscores become hyphens.
+	 */
+	public function test_store_type_is_used_as_given(): void {
+		$this->set_config(
+			array(
+				'oib'        => '12345678901',
+				'store_type' => 'ZA_SVA_PRODAJNA_MJESTA',
+			)
+		);
+
+		$this->assertSame(
+			'12345678901_ZA-SVA-PRODAJNA-MJESTA_example.org_WS-01_roba_002_20261001_0745.xml',
+			FeedStorage::build_filename( 2, $this->zagreb( '2026-10-01 07:45' ) )
+		);
+	}
+
+	/**
+	 * Address and code can be left out with the filter.
+	 */
+	public function test_filter_can_leave_out_address_and_code(): void {
+		$filter = function ( $parts ) {
+			unset( $parts['store_address'], $parts['store_code'] );
+
+			return $parts;
+		};
+
+		add_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$name = FeedStorage::build_filename( 1, $this->zagreb( '2026-10-01 07:45' ) );
+
+		remove_filter( 'neuralab_anchor_price_filename_parts', $filter );
+
+		$this->assertSame( 'webshop_roba_001_20261001_0745.xml', $name );
 	}
 
 	/**

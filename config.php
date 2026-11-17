@@ -27,8 +27,8 @@ return array(
 	 * become hyphens so the name is safe in URLs and on any filesystem.
 	 * An empty store_address falls back to the site domain. An empty oib is
 	 * left out of the name; set it (OIB, or matični broj for a sole proprietor).
-	 * One list for all sales locations: set store_type to ZA_SVA_PRODAJNA_MJESTA.
-	 * Address and code are then left out of the name.
+	 * All parts are used as given. Underscores become hyphens, since the underscore
+	 * separates the parts. To leave a part out, use the filter below.
 	 * Any part can be changed with the neuralab_anchor_price_filename_parts filter.
 	 */
 	'oib'                 => '',

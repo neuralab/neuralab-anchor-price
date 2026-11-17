@@ -24,9 +24,6 @@ defined( 'ABSPATH' ) || exit;
 final class FeedStorage {
 	const SEQUENCE_OPTION = 'nap_feed_sequence';
 
-	// File name part of a price list that covers every sales location (članak 6, stavak 4).
-	const ALL_LOCATIONS = 'ZA_SVA_PRODAJNA_MJESTA';
-
 	// Keeps `nap_feed_sequence_{key}` inside WordPress's 191-character option name limit and the key a sane folder name.
 	const MAX_KEY_LENGTH = 64;
 
@@ -97,9 +94,9 @@ final class FeedStorage {
 	 * Build the file name required by Pravilnik NN 132/2026, članak 6:
 	 * {OIB}_{type}_{address}_{code}_{roba|usluge}_{sequence}_{GGGGMMDD}_{SSMM}.xml
 	 *
-	 * The OIB part is left out while no OIB is set. A source whose `store_type` is
-	 * ZA_SVA_PRODAJNA_MJESTA (one list for all sales locations) has no address or
-	 * code in the name. Date and time are in the site's time zone, e.g. 20261001_0745.
+	 * The OIB part is left out while no OIB is set. Every part is used as given,
+	 * only made safe for a file name (underscores become hyphens). Date and time are
+	 * in the site's time zone, e.g. 20261001_0745.
 	 *
 	 * @param int        $sequence  Sequence number (broj pohrane).
 	 * @param int        $timestamp Unix timestamp of the run.
@@ -110,46 +107,43 @@ final class FeedStorage {
 	public static function build_filename( int $sequence, int $timestamp, ?array $source = null ): string {
 		$source = is_null( $source ) ? Sources::webshop() : $source;
 
-		return self::join_parts( self::ordered_parts( $sequence, $timestamp, $source ) ) . '.xml';
+		return self::filename_from_parts( $sequence, self::name_parts( $timestamp, $source ) );
 	}
 
 	/**
-	 * Whether a store type is the all-locations token (članak 6, stavak 4).
+	 * Build the file name from parts already run through the name filter, so a
+	 * caller that also needs the parts (see parts_lack_oib()) runs the filter once.
 	 *
-	 * @param string $store_type Store type.
+	 * @param int                  $sequence Sequence number (broj pohrane).
+	 * @param array<string, mixed> $parts    Parts from name_parts().
 	 *
-	 * @return bool
+	 * @return string
 	 */
-	public static function is_all_locations( string $store_type ): bool {
-		return self::ALL_LOCATIONS === strtoupper( trim( $store_type ) );
+	public static function filename_from_parts( int $sequence, array $parts ): string {
+		return self::join_parts( self::ordered_parts( $sequence, $parts ) ) . '.xml';
 	}
 
 	/**
-	 * Whether a source's file name would have no OIB, after the name filter.
+	 * Whether file name parts have no OIB.
 	 *
-	 * @param array $source    Source.
-	 * @param int   $timestamp Unix timestamp of the run.
+	 * @param array<string, mixed> $parts Parts from name_parts().
 	 *
 	 * @return bool
 	 */
-	public static function oib_missing( array $source, int $timestamp ): bool {
-		$parts = self::filtered_parts( $timestamp, $source );
-
+	public static function parts_lack_oib( array $parts ): bool {
 		return ! isset( $parts['oib'] ) || ! is_scalar( $parts['oib'] ) || '' === self::filename_part( (string) $parts['oib'] );
 	}
 
 	/**
 	 * The file name parts in their final order, with the sequence number before the date.
 	 *
-	 * @param int   $sequence  Sequence number.
-	 * @param int   $timestamp Unix timestamp of the run.
-	 * @param array $source    Source.
+	 * @param int                  $sequence Sequence number.
+	 * @param array<string, mixed> $parts    Parts from name_parts().
 	 *
 	 * @return array<string, mixed>
 	 */
-	private static function ordered_parts( int $sequence, int $timestamp, array $source ): array {
+	private static function ordered_parts( int $sequence, array $parts ): array {
 		$padded  = str_pad( (string) $sequence, 3, '0', STR_PAD_LEFT );
-		$parts   = self::filtered_parts( $timestamp, $source );
 		$ordered = array();
 
 		foreach ( $parts as $name => $value ) {
@@ -183,9 +177,7 @@ final class FeedStorage {
 				continue;
 			}
 
-			$value = (string) $value;
-			$all   = self::is_all_locations( $value );
-			$value = self::filename_part( $all ? self::ALL_LOCATIONS : $value, $all );
+			$value = self::filename_part( (string) $value );
 
 			if ( '' !== $value ) {
 				$clean[] = $value;
@@ -203,7 +195,7 @@ final class FeedStorage {
 	 *
 	 * @return array<string, mixed>
 	 */
-	private static function filtered_parts( int $timestamp, array $source ): array {
+	public static function name_parts( int $timestamp, array $source ): array {
 		$parts = self::filename_parts( $timestamp, $source );
 
 		/**
@@ -236,14 +228,9 @@ final class FeedStorage {
 	private static function filename_parts( int $timestamp, array $source ): array {
 		$parts = array( 'oib' => (string) Config::get( 'oib' ) );
 
-		// One list for all sales locations: the type says so and stands for address and code too.
-		if ( self::is_all_locations( (string) $source['store_type'] ) ) {
-			$parts['store_type'] = self::ALL_LOCATIONS;
-		} else {
-			$parts['store_type']    = (string) $source['store_type'];
-			$parts['store_address'] = self::get_store_address( $source['store_address'] );
-			$parts['store_code']    = (string) $source['store_code'];
-		}
+		$parts['store_type']    = (string) $source['store_type'];
+		$parts['store_address'] = self::get_store_address( $source['store_address'] );
+		$parts['store_code']    = (string) $source['store_code'];
 
 		$parts['kind'] = isset( $source['kind'] ) ? (string) $source['kind'] : Sources::KIND_GOODS;
 		$parts['date'] = wp_date( 'Ymd', $timestamp );
@@ -446,14 +433,13 @@ final class FeedStorage {
 	/**
 	 * Make a value safe for a file name without dropping information.
 	 *
-	 * @param string $value           Raw value.
-	 * @param bool   $keep_underscore Keep underscores, for the all-locations token.
+	 * @param string $value Raw value.
 	 *
 	 * @return string
 	 */
-	private static function filename_part( string $value, bool $keep_underscore = false ): string {
+	private static function filename_part( string $value ): string {
 		$value = remove_accents( trim( $value ) );
-		$value = (string) preg_replace( $keep_underscore ? '/[^A-Za-z0-9._-]+/' : '/[^A-Za-z0-9.-]+/', '-', $value );
+		$value = (string) preg_replace( '/[^A-Za-z0-9.-]+/', '-', $value );
 
 		return trim( (string) preg_replace( '/-{2,}/', '-', $value ), '-.' );
 	}

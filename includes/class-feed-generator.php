@@ -170,8 +170,9 @@ final class FeedGenerator {
 		$key         = $source['key'];
 		$timestamp   = time();
 		$sequence    = FeedStorage::next_sequence( $key );
-		$filename    = FeedStorage::build_filename( $sequence, $timestamp, $source );
-		$oib_missing = FeedStorage::oib_missing( $source, $timestamp );
+		$parts       = FeedStorage::name_parts( $timestamp, $source );
+		$filename    = FeedStorage::filename_from_parts( $sequence, $parts );
+		$oib_missing = FeedStorage::parts_lack_oib( $parts );
 
 		if ( $oib_missing ) {
 			DebugLog::write( sprintf( 'source "%s": no OIB in the file name (config key oib).', $key ) );

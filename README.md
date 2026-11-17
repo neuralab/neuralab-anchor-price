@@ -119,8 +119,8 @@ Run it daily from the site user's crontab (`crontab -e`, not root's), before 08:
 
 - **`oib`:** the trader's OIB (matični broj for a sole proprietor). Set it in config. While it is empty the part is left out and `feed generate` warns. The plugin doesn't validate the value.
 - **`kind`:** `roba` for the webshop. An [additional source](#additional-price-lists) can set `'kind'` to `usluge` or any other word (e.g. a new kind of goods). The value isn't checked, so a typo ends up in the file name; an empty value means `roba`.
-- **All sales locations:** a trader with one price list for all locations sets `store_type` to `ZA_SVA_PRODAJNA_MJESTA`: `$config['store_type'] = 'ZA_SVA_PRODAJNA_MJESTA';` for the webshop, or `'store_type'` on a source. The name then has no address or code.
-- **Any part** can be changed with `neuralab_anchor_price_filename_parts`. Parts are keyed `oib`, `store_type`, `store_address`, `store_code`, then `kind`, `date`, `time`. Return them in the order they should appear; empty ones are dropped. The sequence number is not in the filter: the plugin always puts it before `date`. The filter also receives the source, so a source can get its own OIB.
+- **Free naming:** every part is used as given, only made safe for a file name; underscores become hyphens. The regulation's example for one list for all sales locations, `ZA_SVA_PRODAJNA_MJESTA`, is set like any other value (it is written `ZA-SVA-PRODAJNA-MJESTA`). To leave address and code out, remove them in the filter below.
+- **Any part** can be changed with `neuralab_anchor_price_filename_parts`. Parts are keyed `oib`, `store_type`, `store_address`, `store_code`, then `kind`, `date`, `time`. Return them in the order they should appear. Empty parts and parts that aren't strings or numbers are dropped without notice. The sequence number is not in the filter: the plugin puts it before `date` (last if `date` is removed), and a `sequence` key set by the filter is ignored. The filter also receives the source, so a source can get its own OIB.
 - **No checks:** `kind`, the OIB and the other parts are used as given, only made safe for a file name. Keeping the name within the regulation is up to the developer or client. File names aren't compared between sources; each source has its own sequence number and subfolder.
 - **After an upgrade** old files keep the old name until they pass `retention_days`, and the sequence continues from the old counter.
 
@@ -194,7 +194,7 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 | Key | Default | Description |
 |---|---|---|
 | `oib` | empty | OIB for the file name; empty leaves the part out |
-| `store_type` | `webshop` | File name part 1; `ZA_SVA_PRODAJNA_MJESTA` for one list for all locations (see [File names](#file-names)) (webshop; [additional sources](#additional-price-lists) set their own) |
+| `store_type` | `webshop` | File name part 1 (webshop; [additional sources](#additional-price-lists) set their own) |
 | `store_address` | site domain | File name part 2 |
 | `store_code` | `WS-01` | File name part 3 |
 | `webshop_title` | `Webshop` | Heading of the webshop's table on `/cjenik/` |
