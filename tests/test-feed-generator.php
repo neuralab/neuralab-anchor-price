@@ -103,7 +103,7 @@ class Test_FeedGenerator extends TestCase {
 	}
 
 	/**
-	 * Anchor price and date are written per row; a missing anchor gives empty elements and is counted.
+	 * The anchor price is written per row; a missing anchor gives an empty element and is counted. There is no date column.
 	 */
 	public function test_anchor_columns(): void {
 		$override = $this->create_simple( '20', '18', '19.99', '2025-05-02' );
@@ -112,15 +112,14 @@ class Test_FeedGenerator extends TestCase {
 
 		list( $result, $xml ) = $this->generate();
 
-		$this->assertSame( '19.99', (string) $this->row( $xml, $override->get_id() )->sidrena_cijena );
-		$this->assertSame( '2025-05-02', (string) $this->row( $xml, $override->get_id() )->datum_sidrene_cijene );
+		$this->assertSame( '19.99', (string) $this->row( $xml, $override->get_id() )->bazna_cijena );
+		$this->assertNull( $this->row( $xml, $override->get_id() )->datum_sidrene_cijene[0] );
 		$this->assertSame( '18.00', (string) $this->row( $xml, $override->get_id() )->maloprodajna_cijena );
 		$this->assertSame( 'da', (string) $this->row( $xml, $override->get_id() )->posebni_oblik_prodaje );
 
-		$this->assertSame( '2026-09-10', (string) $this->row( $xml, $default->get_id() )->datum_sidrene_cijene );
+		$this->assertSame( '30.00', (string) $this->row( $xml, $default->get_id() )->bazna_cijena );
 
-		$this->assertSame( '', (string) $this->row( $xml, $missing->get_id() )->sidrena_cijena );
-		$this->assertSame( '', (string) $this->row( $xml, $missing->get_id() )->datum_sidrene_cijene );
+		$this->assertSame( '', (string) $this->row( $xml, $missing->get_id() )->bazna_cijena );
 		$this->assertSame( 1, $result['missing_anchor'] );
 	}
 
@@ -285,12 +284,12 @@ class Test_FeedGenerator extends TestCase {
 				array(
 					'naziv'               => 'Šišanje',
 					'maloprodajna_cijena' => '15.00',
-					'sidrena_cijena'      => null,
+					'bazna_cijena'      => null,
 				),
 				array(
 					'naziv'               => 'Brijanje & njega',
 					'maloprodajna_cijena' => 8,
-					'sidrena_cijena'      => '7.50',
+					'bazna_cijena'      => '7.50',
 				),
 			)
 		);
@@ -310,7 +309,7 @@ class Test_FeedGenerator extends TestCase {
 		$this->assertSame( 'ILICA', (string) $xml['oznaka_objekta'] );
 		$this->assertSame( '1', (string) $xml['broj_pohrane'] );
 		$this->assertSame( 'Šišanje', (string) $xml->proizvod[0]->naziv );
-		$this->assertSame( '', (string) $xml->proizvod[0]->sidrena_cijena );
+		$this->assertSame( '', (string) $xml->proizvod[0]->bazna_cijena );
 		$this->assertSame( 'Brijanje & njega', (string) $xml->proizvod[1]->naziv );
 		$this->assertSame( '8', (string) $xml->proizvod[1]->maloprodajna_cijena );
 		$this->assertSame( 2, FeedStorage::next_sequence( 'ilica' ) );

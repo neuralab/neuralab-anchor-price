@@ -101,8 +101,6 @@ final class FeedFields {
 				return $product->is_on_sale() ? $this->sale_name( $product ) : '';
 			case 'anchor_price':
 				return is_null( $anchor ) ? '' : $this->decimal( $product, $anchor['price'] );
-			case 'anchor_date':
-				return is_null( $anchor ) ? '' : $anchor['date'];
 		}
 
 		return '';

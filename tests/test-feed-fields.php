@@ -31,9 +31,16 @@ class Test_FeedFields extends TestCase {
 
 		$this->assertSame( array_keys( Config::get( 'feed_fields' ) ), array_keys( $row ) );
 
-		foreach ( array( 'naziv', 'sifra', 'marka', 'neto_kolicina', 'jedinica_mjere', 'jedinicna_cijena', 'maloprodajna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika_prodaje', 'sidrena_cijena', 'datum_sidrene_cijene', 'barkod' ) as $required ) {
+		foreach ( array( 'naziv', 'sifra', 'marka', 'neto_kolicina', 'jedinica_mjere', 'jedinicna_cijena', 'maloprodajna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika_prodaje', 'bazna_cijena', 'barkod' ) as $required ) {
 			$this->assertArrayHasKey( $required, $row, "Clause 2.5 column $required" );
 		}
+	}
+
+	/**
+	 * The anchor date is shown on the storefront only; the feed has no date column.
+	 */
+	public function test_anchor_date_is_not_in_the_feed(): void {
+		$this->assertArrayNotHasKey( 'datum_sidrene_cijene', $this->row( $this->create_simple( '20', '', '19.99', '2025-05-02' ) ) );
 	}
 
 	/**
@@ -58,7 +65,7 @@ class Test_FeedFields extends TestCase {
 		$row = $this->row( $this->create_simple( '1234.5', '', '1100' ) );
 
 		$this->assertSame( '1234.50', $row['maloprodajna_cijena'] );
-		$this->assertSame( '1100.00', $row['sidrena_cijena'] );
+		$this->assertSame( '1100.00', $row['bazna_cijena'] );
 	}
 
 	/**

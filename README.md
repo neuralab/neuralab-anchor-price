@@ -162,7 +162,7 @@ add_filter( 'neuralab_anchor_price_sources_after_webshop', function ( $sources )
 				'sifra'               => 'A-100',
 				'naziv'               => 'Majica',
 				'maloprodajna_cijena' => '19.99',
-				'sidrena_cijena'      => '24.99',
+				'bazna_cijena'      => '24.99',
 			);
 		},
 	);
@@ -213,7 +213,7 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 
 `feed_fields` maps each XML element to a source, in output order:
 
-- built-in: `sku`, `gtin`, `name`, `price`, `regular_price`, `on_sale`, `sale_name`, `anchor_price`, `anchor_date`
+- built-in: `sku`, `gtin`, `name`, `price`, `regular_price`, `on_sale`, `sale_name`, `anchor_price`. The anchor date is not a feed column; a site that needs it can return it from a function source.
 - `meta:{key}`, `attribute:{name}`, `taxonomy:{taxonomy}` (variations read from the parent when empty)
 - a function that receives the product
 - `''` for an empty column
