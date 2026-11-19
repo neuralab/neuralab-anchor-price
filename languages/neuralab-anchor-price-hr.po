@@ -21,13 +21,13 @@ msgstr "Prikaz sidrene cijene i dnevni XML cjenik za WooCommerce prema hrvatskim
 #: includes/class-product-fields.php:61
 #: includes/class-product-fields.php:139
 msgid "Anchor date"
-msgstr "Datum sidrene cijene"
+msgstr "Datum bazne cijene"
 
 #. translators: %s: currency symbol
 #: includes/class-product-fields.php:226
 #, php-format
 msgid "Anchor price (%s)"
-msgstr "Sidrena cijena (%s)"
+msgstr "Bazna cijena (%s)"
 
 #: includes/class-product-fields.php:235
 msgid "Regular price on the anchor date, not a sale price. Loyalty or cash discounts do not count. If the product was out of stock that day, use the price recorded in the system. New products (first listed after the default anchor date) get their regular price and listing date filled in automatically when first published with a price."
