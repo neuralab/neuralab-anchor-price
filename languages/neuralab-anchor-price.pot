@@ -40,11 +40,6 @@ msgstr ""
 msgid "Anchor date"
 msgstr ""
 
-#: includes/class-product-fields.php:77
-#: includes/class-product-fields.php:153
-msgid "Sale name"
-msgstr ""
-
 #. translators: %s: currency symbol
 #: includes/class-product-fields.php:226
 #, php-format
@@ -59,10 +54,6 @@ msgstr ""
 #: includes/class-product-fields.php:246
 #, php-format
 msgid "Date the anchor price applies to. Leave empty for %s. FMCG products (food, drinks, cosmetics, cleaning and household items) use 2025-05-02; new listings use their first listing date."
-msgstr ""
-
-#: includes/class-product-fields.php:257
-msgid "Name of the promotion for the price list, e.g. Black Friday. Used only while the product is on sale. Leave empty for the default name. Clear it when the promotion ends. Bulk: wp neuralab-anchor-price sale-name."
 msgstr ""
 
 #: neuralab-anchor-price.php:78

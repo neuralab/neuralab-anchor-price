@@ -24,11 +24,6 @@ final class Anchor {
 	const DATE_KEY  = '_nap_anchor_date';
 
 	/**
-	 * Name of the special form of sale, shown in the feed while on sale.
-	 */
-	const SALE_NAME_KEY = '_nap_sale_name';
-
-	/**
 	 * Whether a product type carries its own anchor price.
 	 *
 	 * @param WC_Product $product Product.
