@@ -54,7 +54,7 @@ return array(
 	// Directory inside wp-content/uploads where feed files are written.
 	'storage_dir'         => 'neuralab-anchor-price',
 
-	// Feed files older than this many days are deleted after each run (NN 132/2026 requires 15 days after replacement).
+	// A replaced feed file is deleted this many days after the file that replaced it was published (NN 132/2026 requires 15). The current file is never deleted.
 	'retention_days'      => 15,
 
 	// Products loaded per query during feed generation and seeding.
@@ -89,7 +89,7 @@ return array(
 	 * Feed columns, in output order: XML element => source.
 	 *
 	 * Built-in sources: sku, gtin, name, price, regular_price,
-	 * on_sale, sale_name, anchor_price, anchor_date.
+	 * on_sale, sale_name, anchor_price.
 	 * Prefixed sources: meta:{key}, attribute:{name}, taxonomy:{taxonomy}.
 	 * A closure receives the WC_Product and returns a string.
 	 * An empty string always outputs an empty element.
@@ -107,7 +107,6 @@ return array(
 		'naziv_posebnog_oblika_prodaje' => 'sale_name',
 		'jedinicna_cijena'              => '',
 		'barkod'                        => 'gtin',
-		'sidrena_cijena'                => 'anchor_price',
-		'datum_sidrene_cijene'          => 'anchor_date',
+		'bazna_cijena'                  => 'anchor_price',
 	),
 );

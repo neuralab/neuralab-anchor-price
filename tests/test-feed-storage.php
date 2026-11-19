@@ -279,27 +279,62 @@ class Test_FeedStorage extends TestCase {
 	}
 
 	/**
-	 * Pruning deletes files older than retention_days and keeps newer ones.
+	 * Create files in the webshop's folder, with ages in days.
+	 *
+	 * @param array<string, int> $ages File name => age in days.
 	 */
-	public function test_prune_respects_retention(): void {
-		$this->set_config( array( 'retention_days' => 20 ) );
-
+	private function make_files( array $ages ): void {
 		$dir = FeedStorage::get_dir_path();
 		wp_mkdir_p( $dir );
 
-		$files = array(
-			'old.xml'    => time() - 25 * DAY_IN_SECONDS,
-			'recent.xml' => time() - 15 * DAY_IN_SECONDS,
-			'today.xml'  => time(),
+		foreach ( $ages as $name => $days ) {
+			file_put_contents( "$dir/$name", '<cjenik/>' );
+			touch( "$dir/$name", time() - $days * DAY_IN_SECONDS );
+		}
+	}
+
+	/**
+	 * A file goes retention_days after the next one replaced it, not after it was created.
+	 */
+	public function test_prune_counts_from_replacement(): void {
+		$this->set_config( array( 'retention_days' => 20 ) );
+
+		// a replaced 30 days ago (gone), b replaced 10 days ago, c replaced now, d current.
+		$this->make_files(
+			array(
+				'a.xml' => 40,
+				'b.xml' => 30,
+				'c.xml' => 10,
+				'd.xml' => 0,
+			)
 		);
 
-		foreach ( $files as $name => $mtime ) {
-			file_put_contents( "$dir/$name", '<cjenik/>' );
-			touch( "$dir/$name", $mtime );
-		}
-
 		$this->assertSame( 1, FeedStorage::prune() );
-		$this->assertSame( array( 'today.xml', 'recent.xml' ), wp_list_pluck( FeedStorage::list_files(), 'name' ) );
+		$this->assertSame( array( 'd.xml', 'c.xml', 'b.xml' ), wp_list_pluck( FeedStorage::list_files(), 'name' ) );
+	}
+
+	/**
+	 * The newest file of a registered source is the current list: it stays however old.
+	 */
+	public function test_prune_keeps_the_current_file(): void {
+		$this->set_config( array( 'retention_days' => 15 ) );
+		$this->make_files( array( 'only.xml' => 200 ) );
+
+		$this->assertSame( 0, FeedStorage::prune() );
+		$this->assertSame( array( 'only.xml' ), wp_list_pluck( FeedStorage::list_files(), 'name' ) );
+	}
+
+	/**
+	 * A source that is no longer registered has no current list, so its newest file ages out.
+	 */
+	public function test_prune_removes_files_of_unregistered_source(): void {
+		$dir = FeedStorage::get_dir_path( 'gone' );
+		wp_mkdir_p( $dir );
+		file_put_contents( "$dir/old.xml", '<cjenik/>' );
+		touch( "$dir/old.xml", time() - 40 * DAY_IN_SECONDS );
+
+		$this->assertSame( 1, FeedStorage::prune( 'gone' ) );
+		$this->assertSame( array(), FeedStorage::list_files( 'gone' ) );
 	}
 
 	/**
@@ -308,10 +343,13 @@ class Test_FeedStorage extends TestCase {
 	public function test_prune_never_goes_below_15_days(): void {
 		$this->set_config( array( 'retention_days' => 1 ) );
 
-		$dir = FeedStorage::get_dir_path();
-		wp_mkdir_p( $dir );
-		file_put_contents( "$dir/a.xml", '<cjenik/>' );
-		touch( "$dir/a.xml", time() - 10 * DAY_IN_SECONDS );
+		// Replaced 10 days ago.
+		$this->make_files(
+			array(
+				'a.xml' => 20,
+				'b.xml' => 10,
+			)
+		);
 
 		$this->assertSame( 0, FeedStorage::prune() );
 	}

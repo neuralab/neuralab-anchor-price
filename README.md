@@ -3,7 +3,7 @@
 WooCommerce plugin for the Croatian anchor price rules (NN 101/26, from 2026-10-01):
 
 - shows the anchor price next to the product price: `Cijena na 10. 9. 2026.: 15,00 €`,
-- publishes a daily XML price list with a 15-day public archive at `/cjenik/`. The webshop is one price list; other code can add more (stores, services) with [two hooks](#additional-price-lists).
+- publishes a daily XML price list with a public archive (replaced lists stay for 15 days) at `/cjenik/`. The webshop is one price list; other code can add more (stores, services) with [two hooks](#additional-price-lists).
 
 Requires PHP 8.1+, WordPress 6.5+, WooCommerce 9.2+ and pretty permalinks. WooCommerce blocks are not supported yet: use the classic `[woocommerce_cart]` and `[woocommerce_checkout]` shortcodes on the Cart and Checkout pages.
 
@@ -162,7 +162,7 @@ add_filter( 'neuralab_anchor_price_sources_after_webshop', function ( $sources )
 				'sifra'               => 'A-100',
 				'naziv'               => 'Majica',
 				'maloprodajna_cijena' => '19.99',
-				'sidrena_cijena'      => '24.99',
+				'bazna_cijena'      => '24.99',
 			);
 		},
 	);
@@ -202,7 +202,7 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 | `public_path` | `cjenik` | Archive URL path |
 | `archive_title` | `Cjenik` | Archive page heading, shown as "{title} - {site name}" |
 | `archive_subtitle` | `Arhiva objavljenih cjenika (NN 101/26).` | Line under the heading; `''` hides it |
-| `retention_days` | `15` | Days a file stays in the archive (minimum 15) |
+| `retention_days` | `15` | Days a file stays in the archive after the next one replaces it (minimum 15). The newest file of a source is never deleted |
 | `display_label` | `Cijena na {date}: {price}` | Front-end wording |
 | `display_date_format` | `j. n. Y.` | Date format for `{date}` |
 | `display_css` | `.nap-anchor-price{display:block;font-size:.875em}` | `''` to style it in the theme |
@@ -213,7 +213,7 @@ Don't edit the plugin files. Override settings in the theme's `functions.php` wi
 
 `feed_fields` maps each XML element to a source, in output order:
 
-- built-in: `sku`, `gtin`, `name`, `price`, `regular_price`, `on_sale`, `sale_name`, `anchor_price`, `anchor_date`
+- built-in: `sku`, `gtin`, `name`, `price`, `regular_price`, `on_sale`, `sale_name`, `anchor_price`. The anchor date is not a feed column; a site that needs it can return it from a function source.
 - `meta:{key}`, `attribute:{name}`, `taxonomy:{taxonomy}` (variations read from the parent when empty)
 - a function that receives the product
 - `''` for an empty column
