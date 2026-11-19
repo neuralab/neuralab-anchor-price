@@ -77,19 +77,10 @@ return array(
 	'display_css'         => '.nap-anchor-price{display:block;font-size:.875em}',
 
 	/*
-	 * Default name of the special form of sale for products on sale (source
-	 * `sale_name`). posebni_oblik_prodaje is "da" whenever WooCommerce has a
-	 * sale price, so naziv_posebnog_oblika_prodaje must name it. A product's own
-	 * "Sale name" field (_nap_sale_name) takes precedence; set it in bulk with
-	 * `wp neuralab-anchor-price sale-name set`.
-	 */
-	'sale_name'           => 'Akcijska prodaja',
-
-	/*
 	 * Feed columns, in output order: XML element => source.
 	 *
 	 * Built-in sources: sku, gtin, name, price, regular_price,
-	 * on_sale, sale_name, anchor_price.
+	 * on_sale, anchor_price.
 	 * Prefixed sources: meta:{key}, attribute:{name}, taxonomy:{taxonomy}.
 	 * A closure receives the WC_Product and returns a string.
 	 * An empty string always outputs an empty element.
@@ -97,16 +88,15 @@ return array(
 	 * Columns with no native WooCommerce source are empty by default.
 	 */
 	'feed_fields'         => array(
-		'naziv'                         => 'name',
-		'sifra'                         => 'sku',
-		'marka'                         => 'taxonomy:product_brand',
-		'neto_kolicina'                 => '',
-		'jedinica_mjere'                => '',
-		'maloprodajna_cijena'           => 'price',
-		'posebni_oblik_prodaje'         => 'on_sale',
-		'naziv_posebnog_oblika_prodaje' => 'sale_name',
-		'jedinicna_cijena'              => '',
-		'barkod'                        => 'gtin',
-		'bazna_cijena'                  => 'anchor_price',
+		'naziv'                 => 'name',
+		'sifra'                 => 'sku',
+		'marka'                 => 'taxonomy:product_brand',
+		'neto_kolicina'         => '',
+		'jedinica_mjere'        => '',
+		'maloprodajna_cijena'   => 'price',
+		'posebni_oblik_prodaje' => 'on_sale',
+		'jedinicna_cijena'      => '',
+		'barkod'                => 'gtin',
+		'bazna_cijena'          => 'anchor_price',
 	),
 );

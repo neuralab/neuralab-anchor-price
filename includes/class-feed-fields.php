@@ -96,9 +96,6 @@ final class FeedFields {
 				return $this->decimal( $product, (string) $product->get_regular_price() );
 			case 'on_sale':
 				return $product->is_on_sale() ? 'da' : 'ne';
-			case 'sale_name':
-				// Paired with on_sale: when that says "da", the form of sale must be named.
-				return $product->is_on_sale() ? $this->sale_name( $product ) : '';
 			case 'anchor_price':
 				return is_null( $anchor ) ? '' : $this->decimal( $product, $anchor['price'] );
 		}
@@ -125,20 +122,6 @@ final class FeedFields {
 		$attributes = $this->text( wp_strip_all_tags( wc_get_formatted_variation( $product, true, false ) ) );
 
 		return '' === $attributes ? $name : $name . ' - ' . $attributes;
-	}
-
-	/**
-	 * The product's own sale name (variations fall back to the parent), or the
-	 * `sale_name` config default.
-	 *
-	 * @param WC_Product $product Product.
-	 *
-	 * @return string
-	 */
-	private function sale_name( WC_Product $product ): string {
-		$name = $this->meta( $product, Anchor::SALE_NAME_KEY );
-
-		return '' === $name ? (string) Config::get( 'sale_name' ) : $name;
 	}
 
 	/**

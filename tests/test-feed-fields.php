@@ -7,7 +7,6 @@
 
 namespace NeuralabAnchorPrice\Tests;
 
-use NeuralabAnchorPrice\Anchor;
 use NeuralabAnchorPrice\Config;
 use NeuralabAnchorPrice\FeedFields;
 use WC_Product_Attribute;
@@ -31,7 +30,7 @@ class Test_FeedFields extends TestCase {
 
 		$this->assertSame( array_keys( Config::get( 'feed_fields' ) ), array_keys( $row ) );
 
-		foreach ( array( 'naziv', 'sifra', 'marka', 'neto_kolicina', 'jedinica_mjere', 'jedinicna_cijena', 'maloprodajna_cijena', 'posebni_oblik_prodaje', 'naziv_posebnog_oblika_prodaje', 'bazna_cijena', 'barkod' ) as $required ) {
+		foreach ( array( 'naziv', 'sifra', 'marka', 'neto_kolicina', 'jedinica_mjere', 'jedinicna_cijena', 'maloprodajna_cijena', 'posebni_oblik_prodaje', 'bazna_cijena', 'barkod' ) as $required ) {
 			$this->assertArrayHasKey( $required, $row, "Clause 2.5 column $required" );
 		}
 	}
@@ -69,67 +68,11 @@ class Test_FeedFields extends TestCase {
 	}
 
 	/**
-	 * When posebni_oblik_prodaje is "da", naziv_posebnog_oblika_prodaje must name it;
-	 * otherwise both say there is no special form of sale.
+	 * posebni_oblik_prodaje is "da" for products on sale, "ne" otherwise.
 	 */
-	public function test_sale_name_follows_on_sale(): void {
-		$on_sale = $this->row( $this->create_simple( '20', '18' ) );
-		$regular = $this->row( $this->create_simple( '20' ) );
-
-		$this->assertSame( 'da', $on_sale['posebni_oblik_prodaje'] );
-		$this->assertSame( 'Akcijska prodaja', $on_sale['naziv_posebnog_oblika_prodaje'] );
-
-		$this->assertSame( 'ne', $regular['posebni_oblik_prodaje'] );
-		$this->assertSame( '', $regular['naziv_posebnog_oblika_prodaje'] );
-	}
-
-	/**
-	 * The default name is configurable.
-	 */
-	public function test_sale_name_is_configurable(): void {
-		$this->set_config( array( 'sale_name' => 'Sniženje' ) );
-
-		$this->assertSame( 'Sniženje', $this->row( $this->create_simple( '20', '18' ) )['naziv_posebnog_oblika_prodaje'] );
-	}
-
-	/**
-	 * A product's own sale name wins over the config default, but only while it is on sale.
-	 */
-	public function test_own_sale_name_overrides_default_while_on_sale(): void {
-		$named   = $this->create_simple( '20', '18' );
-		$default = $this->create_simple( '20', '18' );
-		$regular = $this->create_simple( '20' );
-
-		foreach ( array( $named, $regular ) as $product ) {
-			$product->update_meta_data( Anchor::SALE_NAME_KEY, 'Black Friday' );
-			$product->save();
-		}
-
-		$this->assertSame( 'Black Friday', $this->row( $named )['naziv_posebnog_oblika_prodaje'] );
-		$this->assertSame( 'Akcijska prodaja', $this->row( $default )['naziv_posebnog_oblika_prodaje'] );
-		$this->assertSame( '', $this->row( $regular )['naziv_posebnog_oblika_prodaje'] );
-	}
-
-	/**
-	 * A variation uses its own name, then its parent's, then the default.
-	 */
-	public function test_variation_sale_name_falls_back_to_parent(): void {
-		list( $parent, $variations ) = $this->create_variable(
-			array(
-				'blue' => array( 'sale' => '30' ),
-				'red'  => array( 'sale' => '30' ),
-			)
-		);
-
-		$this->assertSame( 'Akcijska prodaja', $this->row( $variations['blue'] )['naziv_posebnog_oblika_prodaje'] );
-
-		$parent->update_meta_data( Anchor::SALE_NAME_KEY, 'Black Friday' );
-		$parent->save();
-		$variations['red']->update_meta_data( Anchor::SALE_NAME_KEY, 'Ljetno sniženje' );
-		$variations['red']->save();
-
-		$this->assertSame( 'Black Friday', $this->row( $variations['blue'] )['naziv_posebnog_oblika_prodaje'] );
-		$this->assertSame( 'Ljetno sniženje', $this->row( $variations['red'] )['naziv_posebnog_oblika_prodaje'] );
+	public function test_special_sale_flag_follows_on_sale(): void {
+		$this->assertSame( 'da', $this->row( $this->create_simple( '20', '18' ) )['posebni_oblik_prodaje'] );
+		$this->assertSame( 'ne', $this->row( $this->create_simple( '20' ) )['posebni_oblik_prodaje'] );
 	}
 
 	/**
@@ -210,7 +153,7 @@ class Test_FeedFields extends TestCase {
 				$this->assertSame( 'webshop', $context );
 
 				if ( 'da' === $fields['posebni_oblik_prodaje'] ) {
-					$fields['naziv_posebnog_oblika_prodaje'] = 'Jesenska akcija';
+					$fields['neto_kolicina'] = 'Jesenska akcija';
 				}
 
 				return $fields;
@@ -219,7 +162,7 @@ class Test_FeedFields extends TestCase {
 			3
 		);
 
-		$this->assertSame( 'Jesenska akcija', $this->row( $this->create_simple( '20', '18' ) )['naziv_posebnog_oblika_prodaje'] );
-		$this->assertSame( '', $this->row( $this->create_simple( '20' ) )['naziv_posebnog_oblika_prodaje'] );
+		$this->assertSame( 'Jesenska akcija', $this->row( $this->create_simple( '20', '18' ) )['neto_kolicina'] );
+		$this->assertSame( '', $this->row( $this->create_simple( '20' ) )['neto_kolicina'] );
 	}
 }

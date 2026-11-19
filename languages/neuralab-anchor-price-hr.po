@@ -23,11 +23,6 @@ msgstr "Prikaz sidrene cijene i dnevni XML cjenik za WooCommerce prema hrvatskim
 msgid "Anchor date"
 msgstr "Datum sidrene cijene"
 
-#: includes/class-product-fields.php:77
-#: includes/class-product-fields.php:153
-msgid "Sale name"
-msgstr "Naziv akcije"
-
 #. translators: %s: currency symbol
 #: includes/class-product-fields.php:226
 #, php-format
@@ -43,10 +38,6 @@ msgstr "Redovna cijena na dan sidrenja, ne akcijska cijena. Popusti za lojalnost
 #, php-format
 msgid "Date the anchor price applies to. Leave empty for %s. FMCG products (food, drinks, cosmetics, cleaning and household items) use 2025-05-02; new listings use their first listing date."
 msgstr "Datum na koji se odnosi sidrena cijena. Ostavite prazno za %s. FMCG proizvodi (hrana, piće, kozmetika, sredstva za čišćenje i kućanski proizvodi) koriste 2025-05-02; novi proizvodi koriste datum prvog objavljivanja."
-
-#: includes/class-product-fields.php:257
-msgid "Name of the promotion for the price list, e.g. Black Friday. Used only while the product is on sale. Leave empty for the default name. Clear it when the promotion ends. Bulk: wp neuralab-anchor-price sale-name."
-msgstr "Naziv akcije za cjenik, npr. Black Friday. Koristi se samo dok je proizvod na akciji. Ostavite prazno za zadani naziv. Obrišite ga kad akcija završi. Grupno: wp neuralab-anchor-price sale-name."
 
 #: neuralab-anchor-price.php:78
 msgid "Neuralab Anchor Price requires WooCommerce to be active."
